@@ -1,0 +1,30 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { getSupabase } from "@/lib/supabase";
+import Sidebar from "@/components/Sidebar";
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const sb = getSupabase();
+    sb.auth.getSession().then(({ data }) => {
+      if (!data.session) router.replace("/login");
+      else setReady(true);
+    });
+    const { data: sub } = sb.auth.onAuthStateChange((_e, session) => {
+      if (!session) router.replace("/login");
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [router]);
+
+  if (!ready) return <div className="p-6 text-slate-400">Đang tải…</div>;
+  return (
+    <div className="flex min-h-screen flex-col md:flex-row">
+      <Sidebar />
+      <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
+    </div>
+  );
+}
