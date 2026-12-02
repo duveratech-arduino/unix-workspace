@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import NotificationsCard from "@/components/NotificationsCard";
+import UpdatesCard from "@/components/UpdatesCard";
 import { ROLE_LABEL, useWorkspace } from "@/lib/workspace";
 import { PRIORITY_LABEL, type Assignment, type Course, type EventRow, type Exam, type Note, type Priority, type Project, type Task } from "@/lib/types";
 
@@ -105,7 +106,10 @@ export default function Dashboard() {
           {now.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })} · {ws.name} · {ROLE_LABEL[ws.role]}
         </p>
       </div>
-<NotificationsCard />
+
+      <NotificationsCard />
+      <UpdatesCard />
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(([label, v, warn]) => (
           <div key={label} className="card">
