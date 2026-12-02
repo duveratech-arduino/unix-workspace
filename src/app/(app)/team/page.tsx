@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import SendNotice from "@/components/SendNotice";
 import { loadMembers, memberName, ROLE_LABEL, useWorkspace, type Member, type Role } from "@/lib/workspace";
 import type { Task } from "@/lib/types";
 
@@ -156,7 +157,7 @@ export default function TeamPage() {
           ))}
         </div>
       )}
-
+{ws.role === "owner" && <SendNotice members={members} />}
       <div className="grid gap-3 md:grid-cols-2">
         {members.map((m) => {
           const mineTasks = tasks.filter((t) => t.assignee_id === m.user_id);
