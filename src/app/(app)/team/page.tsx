@@ -24,6 +24,9 @@ export default function TeamPage() {
   const [role, setRole] = useState("member");
   const [newWs, setNewWs] = useState("");
   const [msg, setMsg] = useState("");
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [savingName, setSavingName] = useState(false);
 
   const load = useCallback(async () => {
     const sb = getSupabase();
@@ -47,6 +50,33 @@ export default function TeamPage() {
     }
   }, [ws.id, canManage]);
   useEffect(() => { load(); }, [load]);
+
+  // Đổi workspace thì thoát chế độ sửa tên
+  useEffect(() => { setEditingName(false); }, [ws.id]);
+
+  function startRename() {
+    setMsg("");
+    setNameDraft(ws.name);
+    setEditingName(true);
+  }
+
+  async function saveRename(e: React.FormEvent) {
+    e.preventDefault();
+    const name = nameDraft.trim();
+    if (!name) return setMsg("Tên nhóm không được để trống.");
+    if (name.length > 60) return setMsg("Tên nhóm tối đa 60 ký tự.");
+    if (name === ws.name) return setEditingName(false);
+    setSavingName(true);
+    setMsg("");
+    const { error } = await getSupabase().rpc("rename_workspace", { p_ws: ws.id, p_name: name });
+    setSavingName(false);
+    if (error) return setMsg(error.message);
+    const id = ws.id;
+    await reload();
+    setWsId(id);
+    setEditingName(false);
+    setMsg("Đã đổi tên nhóm.");
+  }
 
   async function invite(e: React.FormEvent) {
     e.preventDefault();
@@ -110,7 +140,31 @@ export default function TeamPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Team</h1>
-        <p className="text-sm text-slate-400">{ws.name} · {members.length} thành viên</p>
+        {editingName ? (
+          <form onSubmit={saveRename} className="mt-2 flex flex-col gap-2 md:flex-row">
+            <input
+              className="input md:max-w-sm"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              maxLength={60}
+              autoFocus
+              required
+            />
+            <div className="flex gap-2">
+              <button className="btn whitespace-nowrap" disabled={savingName}>{savingName ? "Đang lưu…" : "Lưu"}</button>
+              <button type="button" className="btn-ghost whitespace-nowrap" onClick={() => setEditingName(false)}>Huỷ</button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
+            <span>{ws.name} · {members.length} thành viên</span>
+            {canManage && (
+              <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={startRename}>
+                ✎ Đổi tên
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {mine.length > 0 && (
@@ -157,7 +211,9 @@ export default function TeamPage() {
           ))}
         </div>
       )}
-{ws.role === "owner" && <SendNotice members={members} />}
+
+      {ws.role === "owner" && <SendNotice members={members} />}
+
       <div className="grid gap-3 md:grid-cols-2">
         {members.map((m) => {
           const mineTasks = tasks.filter((t) => t.assignee_id === m.user_id);
