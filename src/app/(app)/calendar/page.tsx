@@ -13,6 +13,12 @@ const COLOR: Record<Kind, string> = {
 };
 const KIND_LABEL = { personal: "Cá nhân", class: "Lịch học", meeting: "Họp" };
 const ld = (d: Date) => d.toLocaleDateString("sv-SE");
+const hm = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+const toLocalInput = (iso: string) => {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
 const RANK = { high: 0, medium: 1, low: 2 };
 
 export default function CalendarPage() {
@@ -21,6 +27,9 @@ export default function CalendarPage() {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [f, setF] = useState({ title: "", kind: "personal", start: "", end: "" });
+  const [sel, setSel] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [ef, setEf] = useState({ title: "", kind: "personal", start: "", end: "" });
 
   const load = useCallback(async () => {
     const sb = getSupabase();
@@ -38,10 +47,11 @@ export default function CalendarPage() {
       ...ts.map((r) => ({ date: r.due_date!, label: r.title, kind: "task" as Kind })),
       ...((a.data ?? []) as { title: string; due_date: string }[]).map((r) => ({ date: r.due_date, label: r.title, kind: "assign" as Kind })),
       ...((x.data ?? []) as { title: string; exam_date: string }[]).map((r) => ({ date: r.exam_date, label: "Thi: " + r.title, kind: "exam" as Kind })),
-      ...ev.map((r) => ({ date: ld(new Date(r.starts_at)), label: new Date(r.starts_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) + " " + r.title, kind: "event" as Kind })),
+      ...ev.map((r) => ({ date: ld(new Date(r.starts_at)), label: hm(r.starts_at) + " " + r.title, kind: "event" as Kind })),
     ]);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { setSel(ld(new Date())); }, []);
 
   async function addEvent(e: React.FormEvent) {
     e.preventDefault();
@@ -49,6 +59,34 @@ export default function CalendarPage() {
     if (en <= s) return alert("Giờ kết thúc phải sau giờ bắt đầu.");
     await getSupabase().from("events").insert({ title: f.title.trim(), kind: f.kind, starts_at: s.toISOString(), ends_at: en.toISOString() });
     setF({ ...f, title: "" }); load();
+  }
+
+  function pickDay(key: string) {
+    setSel(key);
+    setEditId(null);
+    if (!f.title) setF((p) => ({ ...p, start: `${key}T09:00`, end: `${key}T10:00` }));
+    document.getElementById("day-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function startEdit(e: EventRow) {
+    setEditId(e.id);
+    setEf({ title: e.title, kind: e.kind, start: toLocalInput(e.starts_at), end: toLocalInput(e.ends_at) });
+  }
+
+  async function saveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editId) return;
+    const s = new Date(ef.start), en = new Date(ef.end);
+    if (en <= s) return alert("Giờ kết thúc phải sau giờ bắt đầu.");
+    await getSupabase().from("events").update({ title: ef.title.trim(), kind: ef.kind, starts_at: s.toISOString(), ends_at: en.toISOString() }).eq("id", editId);
+    setEditId(null); load();
+  }
+
+  async function delEvent(id: string) {
+    if (!confirm("Xoá sự kiện này?")) return;
+    await getSupabase().from("events").delete().eq("id", id);
+    if (editId === id) setEditId(null);
+    load();
   }
 
   // Tự sắp xếp: xếp việc đang mở vào các khung 1 giờ trống (9h-17h), 7 ngày tới.
@@ -73,9 +111,6 @@ export default function CalendarPage() {
     await getSupabase().from("events").insert({ title: "Làm: " + o.task.title, kind: "personal", starts_at: o.start.toISOString(), ends_at: new Date(o.start.getTime() + 36e5).toISOString() });
     load();
   }
-  async function delEvent(id: string) {
-    await getSupabase().from("events").delete().eq("id", id); load();
-  }
 
   const y = cur.getFullYear(), m = cur.getMonth();
   const off = (new Date(y, m, 1).getDay() + 6) % 7;
@@ -83,6 +118,8 @@ export default function CalendarPage() {
   const cells = [...Array(off).fill(null), ...Array.from({ length: n }, (_, i) => i + 1)];
   const todayKey = ld(new Date());
   const upcoming = events.filter((e) => new Date(e.ends_at) > new Date()).slice(0, 6);
+  const dayEvents = events.filter((e) => ld(new Date(e.starts_at)) === sel);
+  const dayOthers = items.filter((it) => it.date === sel && it.kind !== "event");
 
   return (
     <div className="space-y-6">
@@ -113,8 +150,16 @@ export default function CalendarPage() {
               if (!d) return <div key={i} />;
               const key = ld(new Date(y, m, d));
               const list = items.filter((it) => it.date === key);
+              const border = key === sel ? "border-emerald-300 bg-slate-800/70" : key === todayKey ? "border-emerald-500/60" : "border-slate-800";
               return (
-                <div key={i} className={`min-h-20 rounded-lg border p-1 ${key === todayKey ? "border-emerald-500" : "border-slate-800"}`}>
+                <div
+                  key={i}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => pickDay(key)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickDay(key); } }}
+                  className={`min-h-20 cursor-pointer rounded-lg border p-1 hover:bg-slate-800/40 ${border}`}
+                >
                   <div className="mb-1 text-slate-400">{d}</div>
                   {list.slice(0, 3).map((it, j) => <div key={j} className={`mb-0.5 truncate rounded px-1 ${COLOR[it.kind]}`}>{it.label}</div>)}
                   {list.length > 3 && <div className="text-slate-500">+{list.length - 3} nữa</div>}
@@ -124,6 +169,48 @@ export default function CalendarPage() {
           </div>
         </div>
       </div>
+
+      {sel && (
+        <div id="day-panel" className="card">
+          <h2 className="mb-3 font-semibold capitalize">
+            {new Date(sel + "T00:00").toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })}
+          </h2>
+          {dayEvents.length === 0 && dayOthers.length === 0 && <p className="text-sm text-slate-400">Ngày này chưa có gì. Điền form phía trên để thêm sự kiện.</p>}
+
+          {dayEvents.map((e) =>
+            editId === e.id ? (
+              <form key={e.id} onSubmit={saveEdit} className="mb-2 grid gap-2 rounded-lg border border-slate-700 p-2 md:grid-cols-5">
+                <input className="input" value={ef.title} onChange={(x) => setEf({ ...ef, title: x.target.value })} required aria-label="Tên sự kiện" />
+                <select className="input" value={ef.kind} onChange={(x) => setEf({ ...ef, kind: x.target.value })}>
+                  {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+                <input className="input" type="datetime-local" value={ef.start} onChange={(x) => setEf({ ...ef, start: x.target.value })} required aria-label="Bắt đầu" />
+                <input className="input" type="datetime-local" value={ef.end} onChange={(x) => setEf({ ...ef, end: x.target.value })} required aria-label="Kết thúc" />
+                <div className="flex gap-2">
+                  <button className="btn flex-1">Lưu</button>
+                  <button type="button" className="btn-ghost" onClick={() => setEditId(null)}>Huỷ</button>
+                </div>
+              </form>
+            ) : (
+              <div key={e.id} className="flex flex-wrap items-center gap-2 border-b border-slate-800 py-2 text-sm last:border-0">
+                <span className="min-w-0 flex-1">
+                  <span className="text-emerald-300">{e.title}</span>
+                  <span className="block text-xs text-slate-400">{KIND_LABEL[e.kind]} · {hm(e.starts_at)} – {hm(e.ends_at)}</span>
+                </span>
+                <button className="btn-ghost" onClick={() => startEdit(e)}>Sửa</button>
+                <button className="btn-ghost" onClick={() => delEvent(e.id)}>Xoá</button>
+              </div>
+            )
+          )}
+
+          {dayOthers.map((it, j) => (
+            <div key={j} className="flex items-center gap-2 border-b border-slate-800 py-2 text-sm last:border-0">
+              <span className={`rounded px-1 text-xs ${COLOR[it.kind]}`}>{it.kind === "task" ? "Việc" : it.kind === "assign" ? "Bài tập" : "Thi"}</span>
+              <span className="min-w-0 flex-1 truncate">{it.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card">
