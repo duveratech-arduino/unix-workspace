@@ -13,6 +13,7 @@ const LINKS = [
   ["/team", "Team"],
   ["/notes", "Notes"],
   ["/ai", "AI Assistant"],
+  ["/admin", "Admin"],
 ];
 
 export default function Sidebar() {
