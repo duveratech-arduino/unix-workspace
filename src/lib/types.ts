@@ -11,6 +11,7 @@ export type Task = {
   priority: Priority;
   due_date: string | null;
   assignee: string | null;
+  assignee_id: string | null;
 };
 
 export const STATUS_LABEL: Record<Status, string> = { todo: "Cần làm", doing: "Đang làm", done: "Xong" };

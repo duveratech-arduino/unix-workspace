@@ -1,37 +1,46 @@
 "use client";
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { useWorkspace } from "@/lib/workspace";
 import type { Project, Task } from "@/lib/types";
 
 export default function Dashboard() {
+  const { ws, userId } = useWorkspace();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
 
   useEffect(() => {
     const sb = getSupabase();
-    Promise.all([sb.from("tasks").select("*"), sb.from("projects").select("*")]).then(([t, p]) => {
+    Promise.all([
+      sb.from("tasks").select("*").eq("workspace_id", ws.id),
+      sb.from("projects").select("*").eq("workspace_id", ws.id),
+    ]).then(([t, p]) => {
       setTasks((t.data ?? []) as Task[]);
       setProjects((p.data ?? []) as Project[]);
     });
-  }, []);
+  }, [ws.id]);
 
   const today = new Date().toISOString().slice(0, 10);
   const week = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
   const open = tasks.filter((t) => t.status !== "done");
   const overdue = open.filter((t) => t.due_date && t.due_date < today);
+  const mine = open.filter((t) => t.assignee_id === userId);
   const soon = open.filter((t) => t.due_date && t.due_date >= today && t.due_date <= week).sort((a, b) => (a.due_date! > b.due_date! ? 1 : -1));
   const pct = tasks.length ? Math.round(((tasks.length - open.length) / tasks.length) * 100) : 0;
 
   const stats: [string, string | number][] = [
     ["Việc đang mở", open.length],
+    ["Việc của tôi", mine.length],
     ["Trễ hạn", overdue.length],
     ["Hoàn thành", pct + "%"],
-    ["Dự án", projects.length],
   ];
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Dashboard</h1>
+      <div>
+        <h1 className="text-2xl font-bold">Dashboard</h1>
+        <p className="text-sm text-slate-400">{ws.name} · {projects.length} dự án</p>
+      </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(([label, v]) => (
           <div key={label} className="card">

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
+import { WorkspaceProvider } from "@/lib/workspace";
 import Sidebar from "@/components/Sidebar";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -22,9 +23,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (!ready) return <div className="p-6 text-slate-400">Đang tải…</div>;
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <Sidebar />
-      <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
-    </div>
+    <WorkspaceProvider>
+      <div className="flex min-h-screen flex-col md:flex-row">
+        <Sidebar />
+        <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
+      </div>
+    </WorkspaceProvider>
   );
 }

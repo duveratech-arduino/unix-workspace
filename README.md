@@ -12,7 +12,7 @@ Next.js 14 (App Router) + TypeScript + Tailwind + Supabase.
 ## Lộ trình
 - GĐ1 (xong): đăng nhập, Dashboard, Projects, Tasks, dữ liệu thật, đồng bộ nhiều thiết bị, dark mode, responsive.
 - GĐ2 (xong): Study (môn học, bài tập, lịch thi), Calendar (lịch tháng + tự xếp giờ), Notes. Chạy `supabase/phase2.sql` trước.
-- GĐ3: Team (thành viên, vai trò, phân quyền theo dự án, tiến độ từng người).
+- GĐ3 (xong): Team (workspace, vai trò chủ/quản trị/thành viên/chỉ xem, thêm thành viên bằng email, tiến độ từng người). Chạy `supabase/phase3.sql` trước. Study, Calendar, Notes vẫn là dữ liệu cá nhân.
 - GĐ4: AI Assistant (route handler phía server, OpenAI / Gemini / Claude / Ollama, đọc dữ liệu workspace).
 
 ## Cấu trúc
