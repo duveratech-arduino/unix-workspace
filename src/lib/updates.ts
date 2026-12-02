@@ -1,0 +1,23 @@
+export type UpdateItem = {
+  version: string; // yy.mm.x : 2 số cuối năm . tháng . số thứ tự bản trong tháng
+  date: string;    // YYYY-MM-DD
+  title: string;
+  detail: string;
+};
+
+// Thêm bản mới lên ĐẦU danh sách.
+// Qua tháng mới thì số thứ tự x quay lại 1 (vd: 26.12.5 -> 27.01.1).
+export const UPDATES: UpdateItem[] = [
+  {
+    version: "26.12.2",
+    date: "2026-12-02",
+    title: "Đổi tên nhóm",
+    detail: "Chủ nhóm và quản trị viên có thể đổi tên nhóm ở trang Team.",
+  },
+  {
+    version: "26.12.1",
+    date: "2026-12-02",
+    title: "Thông báo trong nhóm",
+    detail: "Chủ nhóm có thể gửi thông báo cho thành viên.",
+  },
+];
