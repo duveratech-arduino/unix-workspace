@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { useWorkspace } from "@/lib/workspace";
+import AdminAddMember from "@/components/AdminAddMember";
 
 type Row = {
   uid: string; u_email: string | null; u_name: string | null; created: string; last_login: string | null;
@@ -80,6 +81,8 @@ export default function AdminPage() {
         </div>
         <button className="btn-ghost" onClick={load}>Làm mới</button>
       </div>
+
+      <AdminAddMember />
 
       {err && <p className="text-sm text-amber-400">{err}</p>}
 
