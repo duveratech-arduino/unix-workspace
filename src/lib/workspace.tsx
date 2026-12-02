@@ -72,7 +72,7 @@ function NoWorkspace({ reload }: { reload: () => Promise<void> }) {
           </div>
         ) : (
           <p className="text-sm text-slate-400">
-            Chưa có lời mời nào. Hãy nhờ chủ ({SUPER_EMAIL}) gửi lời mời tới email của bạn trong mục Team, rồi bấm Tải lại.
+            Chưa có lời mời nào và chưa tạo được workspace riêng. Bấm Tải lại để thử lại, hoặc nhờ chủ ({SUPER_EMAIL}) gửi lời mời tới email của bạn trong mục Team.
           </p>
         )}
 
@@ -107,8 +107,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         .map((r) => ({ id: r.workspaces!.id, name: r.workspaces!.name, role: r.role }));
     };
     let rows = await query();
-    if (rows.length === 0 && sup) {
-      await sb.rpc("create_workspace", { ws_name: "Workspace của tôi" });
+    if (rows.length === 0) {
+      // Ai đăng ký cũng tự có workspace riêng (hàm create_personal_workspace chạy ở database)
+      const local = (u.user?.email ?? "").split("@")[0];
+      await sb.rpc("create_personal_workspace", { p_name: "Workspace của " + (local || "tôi") });
       rows = await query();
     }
     let saved = "";
