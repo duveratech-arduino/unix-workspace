@@ -5,7 +5,7 @@ import { loadMembers, memberName, ROLE_LABEL, useWorkspace, type Member, type Ro
 import type { Task } from "@/lib/types";
 
 export default function TeamPage() {
-  const { ws, userId, canManage, setWsId, reload } = useWorkspace();
+  const { ws, userId, isSuper, canManage, setWsId, reload } = useWorkspace();
   const [members, setMembers] = useState<Member[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [email, setEmail] = useState("");
@@ -44,6 +44,15 @@ export default function TeamPage() {
     setNewWs("");
     await reload();
     setWsId(data as string);
+  }
+
+  async function deleteWs() {
+    const t = prompt(`Xoá workspace "${ws.name}" sẽ xoá toàn bộ dự án và việc trong đó, không khôi phục được. Gõ đúng tên workspace để xác nhận:`);
+    if (t !== ws.name) return;
+    const { data, error } = await getSupabase().from("workspaces").delete().eq("id", ws.id).select();
+    if (error) return setMsg(error.message);
+    if (!data || data.length === 0) return setMsg("Không xoá được workspace này.");
+    await reload();
   }
 
   const today = new Date().toISOString().slice(0, 10);
@@ -102,10 +111,22 @@ export default function TeamPage() {
         })}
       </div>
 
-      <form onSubmit={createWs} className="card flex flex-col gap-2 md:flex-row">
-        <input className="input" placeholder="Tên workspace mới (vd: Nhóm đồ án)" value={newWs} onChange={(e) => setNewWs(e.target.value)} required />
-        <button className="btn whitespace-nowrap">Tạo workspace</button>
-      </form>
+      {isSuper && (
+        <form onSubmit={createWs} className="card flex flex-col gap-2 md:flex-row">
+          <input className="input" placeholder="Tên workspace mới (vd: Nhóm đồ án)" value={newWs} onChange={(e) => setNewWs(e.target.value)} required />
+          <button className="btn whitespace-nowrap">Tạo workspace</button>
+        </form>
+      )}
+
+      {ws.role === "owner" && (
+        <div className="card flex items-center justify-between gap-3 border-red-900">
+          <div className="text-sm">
+            <div className="font-semibold text-red-400">Xoá workspace</div>
+            <div className="text-slate-400">Xoá toàn bộ dự án, việc và thành viên của “{ws.name}”.</div>
+          </div>
+          <button className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-400" onClick={deleteWs}>Xoá</button>
+        </div>
+      )}
     </div>
   );
 }
