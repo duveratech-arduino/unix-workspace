@@ -4,6 +4,7 @@ import { getSupabase } from "@/lib/supabase";
 import SendNotice from "@/components/SendNotice";
 import { loadMembers, memberName, ROLE_LABEL, useWorkspace, type Member, type Role } from "@/lib/workspace";
 import type { Task } from "@/lib/types";
+import PresenceList from "@/components/PresenceList";
 
 type Invite = { id: string; email: string; role: string; status: "pending" | "accepted" | "rejected"; created_at: string };
 type MyInvite = { id: string; workspace_id: string; workspace_name: string; role: string; invited_by_email: string | null; created_at: string };
@@ -214,6 +215,7 @@ export default function TeamPage() {
 
       {ws.role === "owner" && <SendNotice members={members} />}
 
+      {canManage && <PresenceList members={members} />}
       <div className="grid gap-3 md:grid-cols-2">
         {members.map((m) => {
           const mineTasks = tasks.filter((t) => t.assignee_id === m.user_id);
