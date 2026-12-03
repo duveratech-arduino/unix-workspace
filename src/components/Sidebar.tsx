@@ -15,6 +15,7 @@ const LINKS: [string, string][] = [
   ["/notes", "Notes"],
   ["/sandbox", "Sandbox"],
   ["/ai", "AI Assistant"],
+  ["/feedback", "Feedback"],
   ["/admin", "Admin"],
 ];
 
@@ -23,6 +24,7 @@ export default function Sidebar() {
   const router = useRouter();
   const { workspaces, ws, setWsId, isSuper } = useWorkspace();
   const [pending, setPending] = useState(0);
+  const [newFb, setNewFb] = useState(0);
 
   // Đếm lời mời đang chờ, cập nhật lại mỗi lần chuyển trang
   useEffect(() => {
@@ -34,6 +36,20 @@ export default function Sidebar() {
       });
     return () => { cancelled = true; };
   }, [path]);
+
+  // Chủ web: đếm góp ý mới
+  useEffect(() => {
+    if (!isSuper) { setNewFb(0); return; }
+    let cancelled = false;
+    getSupabase()
+      .from("feedback")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "new")
+      .then(({ count }) => {
+        if (!cancelled) setNewFb(count ?? 0);
+      });
+    return () => { cancelled = true; };
+  }, [path, isSuper]);
 
   async function logout() {
     await getSupabase().auth.signOut();
@@ -50,7 +66,8 @@ export default function Sidebar() {
       <nav className="flex gap-1 overflow-x-auto md:flex-col">
         {LINKS.filter(([href]) => href !== "/admin" || isSuper).map(([href, label]) => {
           const on = href === "/" ? path === "/" : path.startsWith(href);
-          const showDot = href === "/team" && pending > 0;
+          const dotCount = href === "/team" ? pending : href === "/feedback" && isSuper ? newFb : 0;
+          const dotTitle = href === "/team" ? `${dotCount} lời mời đang chờ` : `${dotCount} góp ý mới`;
           return (
             <Link
               key={href}
@@ -58,12 +75,8 @@ export default function Sidebar() {
               className={`flex items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm ${on ? "bg-emerald-500 font-semibold text-slate-950" : "text-slate-300 hover:bg-slate-800"}`}
             >
               <span>{label}</span>
-              {showDot && (
-                <span
-                  className="h-2.5 w-2.5 rounded-full bg-red-500"
-                  title={`${pending} lời mời đang chờ`}
-                  aria-label={`${pending} lời mời đang chờ`}
-                />
+              {dotCount > 0 && (
+                <span className="h-2.5 w-2.5 rounded-full bg-red-500" title={dotTitle} aria-label={dotTitle} />
               )}
             </Link>
           );

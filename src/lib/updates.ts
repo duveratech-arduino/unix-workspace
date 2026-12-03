@@ -8,7 +8,13 @@ export type UpdateItem = {
 // Thêm bản mới lên ĐẦU danh sách.
 // Qua tháng mới thì số thứ tự x quay lại 1 (vd: 26.12.5 -> 27.01.1).
 export const UPDATES: UpdateItem[] = [
-   {
+  {
+    version: "26.12.4",
+    date: "2026-12-03",
+    title: "Góp ý từ người dùng",
+    detail: "Gửi góp ý, báo lỗi ở mục Góp ý. Chủ web xem và phản hồi trực tiếp.",
+  },
+  {
     version: "26.12.3",
     date: "2026-12-03",
     title: "Sandbox làm việc chung",
