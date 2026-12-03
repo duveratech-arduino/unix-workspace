@@ -19,61 +19,112 @@ export function availableProviders() {
     .map(([id, p]) => ({ id, label: p.label, model: p.model() }));
 }
 
+// ===== Gọi AI, tự thử lại khi nhà cung cấp quá tải =====
+class AiHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const RETRYABLE = [429, 500, 502, 503, 504];
+const isRetryable = (e: unknown) => e instanceof AiHttpError && RETRYABLE.includes(e.status);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Thử tối đa `tries` lần, nghỉ 2s rồi 4s... giữa các lần. Chỉ thử lại với lỗi quá tải/tạm thời.
+async function withRetry<T>(fn: () => Promise<T>, tries = 2, delayMs = 2000): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      if (!isRetryable(e) || i === tries - 1) throw e;
+      await sleep(delayMs * (i + 1));
+    }
+  }
+  throw last;
+}
+
 async function post(url: string, headers: Record<string, string>, body: unknown): Promise<unknown> {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
   const text = await res.text();
-  if (!res.ok) throw new Error(`Nhà cung cấp AI trả lỗi ${res.status}: ${text.slice(0, 300)}`);
+  if (!res.ok) throw new AiHttpError(res.status, `Nhà cung cấp AI trả lỗi ${res.status}: ${text.slice(0, 300)}`);
   return JSON.parse(text);
+}
+
+async function callGemini(model: string, system: string, msgs: ChatMsg[], opts: Opts): Promise<string> {
+  const d = (await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { "x-goog-api-key": process.env.GEMINI_API_KEY! }, {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: msgs.map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [...(m.images ?? []).map((i) => ({ inlineData: { mimeType: i.mime, data: i.data } })), { text: m.content }],
+    })),
+    ...(opts.json ? { generationConfig: { responseMimeType: "application/json", maxOutputTokens: opts.maxTokens ?? 8192 } } : {}),
+  })) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  return (d.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+}
+
+async function callOpenAI(model: string, system: string, msgs: ChatMsg[], opts: Opts): Promise<string> {
+  const oa = msgs.map((m) => ({
+    role: m.role,
+    content: m.images?.length
+      ? [{ type: "text", text: m.content }, ...m.images.map((i) => ({ type: "image_url", image_url: { url: `data:${i.mime};base64,${i.data}` } }))]
+      : m.content,
+  }));
+  const d = (await post("https://api.openai.com/v1/chat/completions", { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, {
+    model,
+    messages: [{ role: "system", content: system }, ...oa],
+    ...(opts.json ? { response_format: { type: "json_object" } } : {}),
+  })) as { choices?: { message?: { content?: string } }[] };
+  return d.choices?.[0]?.message?.content ?? "";
+}
+
+async function callClaude(model: string, system: string, msgs: ChatMsg[], opts: Opts): Promise<string> {
+  const cl = msgs.map((m) => ({
+    role: m.role,
+    content: m.images?.length
+      ? [...m.images.map((i) => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } })), { type: "text", text: m.content }]
+      : m.content,
+  }));
+  const d = (await post("https://api.anthropic.com/v1/messages", { "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01" }, {
+    model, max_tokens: opts.maxTokens ?? 2000, system, messages: cl,
+  })) as { content?: { type: string; text?: string }[] };
+  return (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
+}
+
+async function callOllama(model: string, system: string, msgs: ChatMsg[], opts: Opts): Promise<string> {
+  const base = process.env.OLLAMA_BASE_URL!.replace(/\/$/, "");
+  const d = (await post(`${base}/api/chat`, {}, {
+    model, stream: false,
+    messages: [{ role: "system", content: system }, ...msgs.map((m) => ({ role: m.role, content: m.content }))],
+    ...(opts.json ? { format: "json" } : {}),
+  })) as { message?: { content?: string } };
+  return d.message?.content ?? "";
 }
 
 export async function callProvider(id: string, system: string, msgs: ChatMsg[], opts: Opts = {}): Promise<string> {
   const model = PROVIDERS[id].model();
-  if (id === "openai") {
-    const oa = msgs.map((m) => ({
-      role: m.role,
-      content: m.images?.length
-        ? [{ type: "text", text: m.content }, ...m.images.map((i) => ({ type: "image_url", image_url: { url: `data:${i.mime};base64,${i.data}` } }))]
-        : m.content,
-    }));
-    const d = (await post("https://api.openai.com/v1/chat/completions", { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, {
-      model,
-      messages: [{ role: "system", content: system }, ...oa],
-      ...(opts.json ? { response_format: { type: "json_object" } } : {}),
-    })) as { choices?: { message?: { content?: string } }[] };
-    return d.choices?.[0]?.message?.content ?? "";
-  }
+
   if (id === "gemini") {
-    const d = (await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { "x-goog-api-key": process.env.GEMINI_API_KEY! }, {
-      systemInstruction: { parts: [{ text: system }] },
-      contents: msgs.map((m) => ({
-        role: m.role === "assistant" ? "model" : "user",
-        parts: [...(m.images ?? []).map((i) => ({ inlineData: { mimeType: i.mime, data: i.data } })), { text: m.content }],
-      })),
-      ...(opts.json ? { generationConfig: { responseMimeType: "application/json", maxOutputTokens: opts.maxTokens ?? 8192 } } : {}),
-    })) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    return (d.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+    // Thử model chính 2 lần; nếu Google vẫn quá tải thì chuyển sang model dự phòng (mặc định gemini-3.5-flash-lite).
+    // Muốn đổi model dự phòng: đặt biến GEMINI_FALLBACK_MODEL. Đặt "off" để tắt.
+    const fbEnv = process.env.GEMINI_FALLBACK_MODEL;
+    const fallback = fbEnv === "off" ? "" : fbEnv || "gemini-3.5-flash-lite";
+    try {
+      return await withRetry(() => callGemini(model, system, msgs, opts), 2);
+    } catch (e) {
+      if (fallback && fallback !== model && isRetryable(e)) {
+        return await withRetry(() => callGemini(fallback, system, msgs, opts), 1);
+      }
+      throw e;
+    }
   }
-  if (id === "claude") {
-    const cl = msgs.map((m) => ({
-      role: m.role,
-      content: m.images?.length
-        ? [...m.images.map((i) => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } })), { type: "text", text: m.content }]
-        : m.content,
-    }));
-    const d = (await post("https://api.anthropic.com/v1/messages", { "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01" }, {
-      model, max_tokens: opts.maxTokens ?? 2000, system, messages: cl,
-    })) as { content?: { type: string; text?: string }[] };
-    return (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
-  }
-  if (id === "ollama") {
-    const base = process.env.OLLAMA_BASE_URL!.replace(/\/$/, "");
-    const d = (await post(`${base}/api/chat`, {}, {
-      model, stream: false,
-      messages: [{ role: "system", content: system }, ...msgs.map((m) => ({ role: m.role, content: m.content }))],
-      ...(opts.json ? { format: "json" } : {}),
-    })) as { message?: { content?: string } };
-    return d.message?.content ?? "";
-  }
+
+  if (id === "openai") return withRetry(() => callOpenAI(model, system, msgs, opts), 2);
+  if (id === "claude") return withRetry(() => callClaude(model, system, msgs, opts), 2);
+  if (id === "ollama") return callOllama(model, system, msgs, opts);
   throw new Error("Nhà cung cấp không hợp lệ");
 }
 
