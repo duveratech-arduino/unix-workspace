@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
+import { startPresence, stopPresence } from "@/lib/presence";
 import { ROLE_LABEL, useWorkspace } from "@/lib/workspace";
 
 const LINKS: [string, string][] = [
@@ -15,16 +16,23 @@ const LINKS: [string, string][] = [
   ["/notes", "Notes"],
   ["/sandbox", "Sandbox"],
   ["/ai", "AI Assistant"],
-  ["/feedback", "Feedback"],
+  ["/feedback", "Góp ý"],
   ["/admin", "Admin"],
 ];
 
 export default function Sidebar() {
   const path = usePathname();
   const router = useRouter();
-  const { workspaces, ws, setWsId, isSuper } = useWorkspace();
+  const { workspaces, ws, setWsId, isSuper, userId } = useWorkspace();
   const [pending, setPending] = useState(0);
   const [newFb, setNewFb] = useState(0);
+
+  // Báo danh "đang online" trong lúc mở web
+  useEffect(() => {
+    if (!userId) return;
+    startPresence(userId);
+    return () => stopPresence();
+  }, [userId]);
 
   // Đếm lời mời đang chờ, cập nhật lại mỗi lần chuyển trang
   useEffect(() => {
@@ -52,6 +60,7 @@ export default function Sidebar() {
   }, [path, isSuper]);
 
   async function logout() {
+    stopPresence();
     await getSupabase().auth.signOut();
     router.replace("/login");
   }
