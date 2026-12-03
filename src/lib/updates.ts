@@ -8,6 +8,12 @@ export type UpdateItem = {
 // Thêm bản mới lên ĐẦU danh sách.
 // Qua tháng mới thì số thứ tự x quay lại 1 (vd: 26.12.5 -> 27.01.1).
 export const UPDATES: UpdateItem[] = [
+   {
+    version: "26.12.3",
+    date: "2026-12-03",
+    title: "Sandbox làm việc chung",
+    detail: "Cả nhóm cùng mở và sửa file (.ino, .py, .html...), ai sửa thì mọi người thấy ngay.",
+  },
   {
     version: "26.12.2",
     date: "2026-12-02",
