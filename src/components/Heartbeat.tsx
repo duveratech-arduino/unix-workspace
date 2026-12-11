@@ -1,8 +1,10 @@
 "use client";
 import { useEffect } from "react";
 import { getSupabase } from "@/lib/supabase";
+import Celebration from "./Celebration";
 
 // Gửi tín hiệu "đang online" mỗi phút khi tab đang mở và đang được xem.
+// Đồng thời gắn hiệu ứng kỷ niệm (chỉ hiện đúng người, đúng giờ).
 export default function Heartbeat() {
   useEffect(() => {
     const sb = getSupabase();
@@ -19,5 +21,5 @@ export default function Heartbeat() {
       window.removeEventListener("focus", beat);
     };
   }, []);
-  return null;
+  return <Celebration />;
 }
