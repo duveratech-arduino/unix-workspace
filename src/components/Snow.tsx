@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 
-type Flake = { left: number; size: number; dur: number; delay: number; op: number; drift: number };
+type Flake = { ch: string; left: number; size: number; dur: number; delay: number; op: number; drift: number };
 
-// Tuyết rơi nhẹ toàn web. Không chặn bấm chuột, tắt được bằng nút ❄ (nhớ lựa chọn trên máy).
+const MONEY = ["💵", "💰", "🪙", "💸"];
+
+// Tuyết và tiền rơi nhẹ toàn web. Không chặn bấm chuột, tắt được bằng nút ❄ (nhớ lựa chọn trên máy).
 export default function Snow() {
   const [flakes, setFlakes] = useState<Flake[]>([]);
   const [on, setOn] = useState(true);
@@ -12,14 +14,18 @@ export default function Snow() {
     try { if (localStorage.getItem("snow-off") === "1") setOn(false); } catch { /* bỏ qua */ }
     // Tạo ngẫu nhiên sau khi trang đã hiện để không lệch giữa server và trình duyệt
     setFlakes(
-      Array.from({ length: 45 }, () => ({
-        left: Math.random() * 100,
-        size: 8 + Math.random() * 14,
-        dur: 8 + Math.random() * 10,
-        delay: -Math.random() * 16,
-        op: 0.35 + Math.random() * 0.5,
-        drift: (Math.random() - 0.5) * 80,
-      }))
+      Array.from({ length: 50 }, () => {
+        const money = Math.random() < 0.3;
+        return {
+          ch: money ? MONEY[Math.floor(Math.random() * MONEY.length)] : "❄",
+          left: Math.random() * 100,
+          size: money ? 16 + Math.random() * 12 : 8 + Math.random() * 14,
+          dur: money ? 7 + Math.random() * 7 : 8 + Math.random() * 10,
+          delay: -Math.random() * 16,
+          op: money ? 0.7 + Math.random() * 0.3 : 0.35 + Math.random() * 0.5,
+          drift: (Math.random() - 0.5) * 80,
+        };
+      })
     );
   }, []);
 
@@ -56,17 +62,17 @@ export default function Snow() {
                 animationDuration: f.dur + "s",
                 animationDelay: f.delay + "s",
                 ["--drift" as string]: f.drift + "px",
-              }}
+              } as React.CSSProperties}
             >
-              ❄
+              {f.ch}
             </span>
           ))}
         </div>
       )}
       <button
         onClick={toggle}
-        title={on ? "Tắt tuyết" : "Bật tuyết"}
-        aria-label={on ? "Tắt tuyết" : "Bật tuyết"}
+        title={on ? "Tắt tuyết và tiền rơi" : "Bật tuyết và tiền rơi"}
+        aria-label={on ? "Tắt tuyết và tiền rơi" : "Bật tuyết và tiền rơi"}
         className={`fixed bottom-4 right-20 z-40 h-10 w-10 rounded-full border border-slate-700 bg-slate-900 text-lg shadow-lg hover:bg-slate-800 ${on ? "" : "opacity-50"}`}
       >
         ❄
