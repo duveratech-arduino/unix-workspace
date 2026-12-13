@@ -6,6 +6,7 @@ import { WorkspaceProvider } from "@/lib/workspace";
 import Sidebar from "@/components/Sidebar";
 import Heartbeat from "@/components/Heartbeat";
 import Snow from "@/components/Snow";
+import DatePickerOpen from "@/components/DatePickerOpen";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -32,6 +33,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
       </div>
       <Snow />
+      <DatePickerOpen />
     </WorkspaceProvider>
   );
 }
