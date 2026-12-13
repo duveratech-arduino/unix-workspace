@@ -7,11 +7,49 @@ type FileRow = {
   id: string; workspace_id: string; name: string; content: string; version: number;
   created_by: string | null; updated_by: string | null; updated_at: string;
 };
+type ImgRow = {
+  id: string; workspace_id: string; name: string; path: string; size: number; mime: string;
+  created_by: string | null; created_at: string;
+};
 type Status = "saved" | "saving" | "conflict" | "error";
 
 const ALLOWED = [".ino", ".cpp", ".c", ".h", ".py", ".js", ".ts", ".html", ".css", ".json", ".txt", ".md", ".csv"];
 const MAX = 200000;
+const BUCKET = "sandbox-images";
+const IMG_MIMES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const IMG_MAX = 2 * 1024 * 1024;
 const hhmmss = (s: string) => new Date(s).toLocaleTimeString("vi-VN");
+const dmy = (s: string) => new Date(s).toLocaleDateString("vi-VN");
+const fmtSize = (n: number) => (n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB");
+
+// Thu nhỏ ảnh trên máy trước khi tải lên (tối đa 1920px). GIF giữ nguyên để không mất hoạt hình.
+async function prepareImage(file: File): Promise<{ blob: Blob; mime: string; ext: string }> {
+  if (file.type === "image/gif") return { blob: file, mime: "image/gif", ext: "gif" };
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = () => rej(new Error("Không đọc được ảnh"));
+      im.src = url;
+    });
+    const scale = Math.min(1, 1920 / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    if (!ctx) throw new Error("Không xử lý được ảnh");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.85));
+    if (!blob) throw new Error("Không xử lý được ảnh");
+    return { blob, mime: "image/jpeg", ext: "jpg" };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 export default function SandboxPage() {
   const { ws, userId, canEdit, canManage } = useWorkspace();
@@ -25,6 +63,10 @@ export default function SandboxPage() {
   const [remote, setRemote] = useState<FileRow | null>(null);
   const [preview, setPreview] = useState(false);
   const [msg, setMsg] = useState("");
+  const [images, setImages] = useState<ImgRow[]>([]);
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const selRef = useRef<string | null>(null);
   const dirtyRef = useRef(false);
@@ -34,25 +76,32 @@ export default function SandboxPage() {
   draftRef.current = draft;
 
   const selected = useMemo(() => files.find((f) => f.id === selId) ?? null, [files, selId]);
+  const viewImg = useMemo(() => images.find((i) => i.id === viewId) ?? null, [images, viewId]);
   const who = (id: string | null) => {
     const m = members.find((x) => x.user_id === id);
     return m ? memberName(m) : "Ai đó";
   };
 
   const load = useCallback(async () => {
-    const { data, error } = await getSupabase()
-      .from("sandbox_files").select("*").eq("workspace_id", ws.id).order("name");
-    if (error) return setMsg(error.message);
-    setFiles((data ?? []) as FileRow[]);
+    const sb = getSupabase();
+    const [f, im] = await Promise.all([
+      sb.from("sandbox_files").select("*").eq("workspace_id", ws.id).order("name"),
+      sb.from("sandbox_images").select("*").eq("workspace_id", ws.id).order("created_at", { ascending: false }),
+    ]);
+    if (f.error) return setMsg(f.error.message);
+    setFiles((f.data ?? []) as FileRow[]);
+    if (im.error) setMsg(`Chưa tải được ảnh: ${im.error.message}`);
+    else setImages((im.data ?? []) as ImgRow[]);
   }, [ws.id]);
 
   useEffect(() => {
     setSelId(null); setDraft(""); setDirty(false); setRemote(null); setStatus("saved"); setMsg("");
+    setImages([]); setUrls({}); setViewId(null);
     load();
     loadMembers(ws.id).then(setMembers);
   }, [ws.id, load]);
 
-  // Đồng bộ trực tiếp
+  // Đồng bộ trực tiếp file chữ
   useEffect(() => {
     const sb = getSupabase();
     const ch = sb
@@ -82,6 +131,45 @@ export default function SandboxPage() {
       .subscribe();
     return () => { sb.removeChannel(ch); };
   }, [ws.id, userId]);
+
+  // Đồng bộ trực tiếp ảnh: ai tải lên hoặc xoá thì cả nhóm thấy ngay
+  useEffect(() => {
+    const sb = getSupabase();
+    const ch = sb
+      .channel("sandbox-img-" + ws.id)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "sandbox_images", filter: `workspace_id=eq.${ws.id}` },
+        (p) => {
+          if (p.eventType === "DELETE") {
+            const id = (p.old as { id?: string }).id;
+            setImages((cur) => cur.filter((i) => i.id !== id));
+            setViewId((v) => (v === id ? null : v));
+            return;
+          }
+          if (p.eventType === "INSERT") addImage(p.new as ImgRow);
+        }
+      )
+      .subscribe();
+    return () => { sb.removeChannel(ch); };
+  }, [ws.id]);
+
+  // Lấy link xem tạm (hiệu lực 1 giờ) cho những ảnh chưa có link
+  useEffect(() => {
+    const need = images.filter((i) => !urls[i.id]);
+    if (!need.length) return;
+    let alive = true;
+    getSupabase().storage.from(BUCKET).createSignedUrls(need.map((i) => i.path), 3600).then(({ data }) => {
+      if (!alive || !data) return;
+      const add: Record<string, string> = {};
+      for (const d of data) {
+        const im = need.find((i) => i.path === d.path);
+        if (im && d.signedUrl) add[im.id] = d.signedUrl;
+      }
+      if (Object.keys(add).length) setUrls((cur) => ({ ...cur, ...add }));
+    });
+    return () => { alive = false; };
+  }, [images, urls]);
 
   const save = useCallback(async () => {
     if (!selId) return;
@@ -184,6 +272,62 @@ export default function SandboxPage() {
     URL.revokeObjectURL(url);
   }
 
+  // ===== Ảnh =====
+  function addImage(row: ImgRow) {
+    setImages((cur) => (cur.some((i) => i.id === row.id) ? cur : [row, ...cur]));
+  }
+
+  async function uploadImages(e: React.ChangeEvent<HTMLInputElement>) {
+    const list = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!list.length) return;
+    setMsg("");
+    if (list.length > 5) setMsg("Mỗi lần chỉ tải tối đa 5 ảnh, mình lấy 5 ảnh đầu.");
+    setUploading(true);
+    const sb = getSupabase();
+    for (const f of list.slice(0, 5)) {
+      if (!IMG_MIMES.includes(f.type)) { setMsg(`"${f.name}": chỉ nhận ảnh PNG, JPG, WEBP, GIF.`); continue; }
+      try {
+        const { blob, mime, ext } = await prepareImage(f);
+        if (blob.size > IMG_MAX) { setMsg(`"${f.name}" quá nặng (tối đa 2MB sau khi thu nhỏ).`); continue; }
+        const path = `${ws.id}/${crypto.randomUUID()}.${ext}`;
+        const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: mime, upsert: false });
+        if (up.error) { setMsg(up.error.message); continue; }
+        const base = f.name.replace(/\.[^.]+$/, "").slice(0, 100) || "anh";
+        const { data, error } = await sb
+          .from("sandbox_images")
+          .insert({ workspace_id: ws.id, name: `${base}.${ext}`, path, size: blob.size, mime, created_by: userId })
+          .select().single();
+        if (error) { await sb.storage.from(BUCKET).remove([path]); setMsg(error.message); continue; }
+        addImage(data as ImgRow);
+      } catch (err) {
+        setMsg(err instanceof Error ? err.message : "Không tải được ảnh.");
+      }
+    }
+    setUploading(false);
+  }
+
+  async function removeImage(im: ImgRow) {
+    if (!confirm(`Xoá ảnh "${im.name}"? Cả nhóm sẽ mất ảnh này.`)) return;
+    const sb = getSupabase();
+    // Xoá file trong kho trước (quyền xoá dựa vào dòng thông tin còn tồn tại), rồi mới xoá dòng thông tin
+    const r = await sb.storage.from(BUCKET).remove([im.path]);
+    if (r.error) return setMsg(r.error.message);
+    if (!r.data || r.data.length === 0) return setMsg("Bạn không có quyền xoá ảnh này.");
+    const { error } = await sb.from("sandbox_images").delete().eq("id", im.id);
+    if (error) return setMsg(error.message);
+    setImages((cur) => cur.filter((i) => i.id !== im.id));
+    setViewId((v) => (v === im.id ? null : v));
+  }
+
+  async function downloadImage(im: ImgRow) {
+    const { data, error } = await getSupabase().storage.from(BUCKET).createSignedUrl(im.path, 60, { download: im.name });
+    if (error || !data) return setMsg(error?.message ?? "Không tạo được link tải.");
+    const a = document.createElement("a");
+    a.href = data.signedUrl;
+    a.click();
+  }
+
   const isHtml = !!selected && /\.html?$/i.test(selected.name);
   const statusLabel: Record<Status, string> = {
     saved: dirty ? "Chưa lưu…" : "Đã lưu",
@@ -197,7 +341,7 @@ export default function SandboxPage() {
       <div>
         <h1 className="text-2xl font-bold">Sandbox</h1>
         <p className="text-sm text-slate-400">
-          {ws.name} · file dùng chung, ai sửa thì cả nhóm thấy ngay.
+          {ws.name} · file và ảnh dùng chung, ai sửa hoặc tải lên thì cả nhóm thấy ngay.
           {!canEdit && " Bạn chỉ có quyền xem."}
         </p>
       </div>
@@ -293,6 +437,72 @@ export default function SandboxPage() {
           )}
         </div>
       </div>
+
+      <div className="card space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold">Ảnh dùng chung</h2>
+            <p className="text-xs text-slate-400">PNG, JPG, WEBP, GIF. Ảnh được thu nhỏ trước khi tải lên, tối đa 2MB mỗi ảnh.</p>
+          </div>
+          {canEdit && (
+            <label className={`btn cursor-pointer text-center ${uploading ? "opacity-50" : ""}`}>
+              {uploading ? "Đang tải ảnh…" : "Tải ảnh lên"}
+              <input
+                type="file"
+                className="hidden"
+                accept={IMG_MIMES.join(",")}
+                multiple
+                disabled={uploading}
+                onChange={uploadImages}
+              />
+            </label>
+          )}
+        </div>
+
+        {images.length === 0 ? (
+          <p className="text-sm text-slate-400">Chưa có ảnh nào.</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {images.map((im) => (
+              <div key={im.id} className="overflow-hidden rounded-lg border border-slate-800 bg-slate-900">
+                <button type="button" className="block aspect-square w-full bg-slate-950" onClick={() => setViewId(im.id)}>
+                  {urls[im.id] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={urls[im.id]} alt={im.name} loading="lazy" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-xs text-slate-500">Đang tải…</span>
+                  )}
+                </button>
+                <div className="space-y-1 p-2 text-xs">
+                  <div className="truncate font-medium text-slate-200">{im.name}</div>
+                  <div className="truncate text-slate-400">{who(im.created_by)} · {dmy(im.created_at)} · {fmtSize(im.size)}</div>
+                  {canEdit && (canManage || im.created_by === userId) && (
+                    <button className="text-red-400 hover:text-red-300" onClick={() => removeImage(im)}>Xoá</button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {viewImg && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setViewId(null)}>
+          <div className="max-h-full max-w-5xl space-y-2" onClick={(e) => e.stopPropagation()}>
+            {urls[viewImg.id] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={urls[viewImg.id]} alt={viewImg.name} className="max-h-[80vh] max-w-full rounded-lg object-contain" />
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-200">
+              <span className="min-w-0 truncate">{viewImg.name} · {who(viewImg.created_by)}</span>
+              <div className="flex gap-2">
+                <button className="btn-ghost" onClick={() => downloadImage(viewImg)}>Tải xuống</button>
+                <button className="btn" onClick={() => setViewId(null)}>Đóng</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
