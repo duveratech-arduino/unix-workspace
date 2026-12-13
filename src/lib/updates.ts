@@ -9,6 +9,12 @@ export type UpdateItem = {
 // Qua tháng mới thì số thứ tự x quay lại 1 (vd: 26.12.5 -> 27.01.1).
 export const UPDATES: UpdateItem[] = [
   {
+    version: "26.12.5",
+    date: "2026-12-13",
+    title: "Cập nhật giao diện mới",
+    detail: "Tối ưu cho Calendar và các trang khác, dễ nhìn hơn. Thêm nút ❄ để tắt hiệu ứng tuyết rơi và tiền rơi. Thêm nút mở hình ảnh ở sandbox.",
+  },
+  {
     version: "26.12.4",
     date: "2026-12-03",
     title: "Góp ý từ người dùng",
