@@ -90,6 +90,14 @@ export default function Sidebar() {
             </Link>
           );
         })}
+        <a
+          href="https://lab-hoc.vercel.app"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="whitespace-nowrap rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+        >
+          Phòng lab học tập ↗
+        </a>
       </nav>
       <button onClick={logout} className="btn-ghost mt-3 md:mt-6">Đăng xuất</button>
     </aside>
