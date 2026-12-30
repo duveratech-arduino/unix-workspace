@@ -93,7 +93,8 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
   <section class="p hero c5" aria-label="Đồng hồ 60 phút">
     <div class="dial"><svg viewBox="0 0 200 200" aria-hidden="true"><g id="ticks"></g></svg>
       <div class="mid"><div class="clock" id="clock">60:00</div><div class="state" id="state">Sẵn sàng</div></div></div>
-    <div class="row" style="justify-content:center"><button class="btn pri" id="go">Bắt đầu</button><button class="btn" id="reset">Đặt lại</button></div>
+    <div class="row" style="justify-content:center"><button class="btn pri" id="go">Bắt đầu</button><button class="btn" id="reset">Đặt lại</button><button class="btn" id="pip" title="Chỉ có trên Chrome hoặc Edge máy tính">Cửa sổ nổi</button></div>
+    <p class="muted" style="margin:12px 0 0">Giữ tab này mở. Máy tính: bấm "Cửa sổ nổi" để đồng hồ luôn nằm trên màn hình. Điện thoại: màn hình tự giữ sáng khi đang đếm.</p>
     <div class="alert" id="alert" role="status" hidden>Hết 60 phút! Ghi lại 1 giờ vừa rồi ở khung bên dưới nhé.</div>
   </section>
 
@@ -174,20 +175,23 @@ $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
 
 /* đồng hồ: 60 vạch, mỗi phút trôi qua sáng thêm một vạch */
-const TOTAL=3600;let rem=TOTAL,endAt=0,run=false,tm=null,ac=null;
+const TOTAL=3600;let rem=TOTAL,endAt=0,run=false,tm=null,ac=null,pipDoc=null,wl=null;
 $('#ticks').innerHTML=Array.from({length:60},(_,i)=>{const a=(i*6-90)*Math.PI/180,r1=i%5?82:76,r2=93;return `<line x1="${100+r1*Math.cos(a)}" y1="${100+r1*Math.sin(a)}" x2="${100+r2*Math.cos(a)}" y2="${100+r2*Math.sin(a)}"/>`}).join('');
 const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 function drawT(){
   const mins=Math.floor((TOTAL-rem)/60);$$('#ticks line').forEach((l,i)=>l.classList.toggle('on',i<mins));
   $('#clock').textContent=mmss(rem);$('#go').textContent=run?'Tạm dừng':(rem<TOTAL&&rem>0?'Tiếp tục':'Bắt đầu');
   $('#state').textContent=run?'Đang tập trung':rem===0?'Hết giờ':rem<TOTAL?'Đã tạm dừng':'Sẵn sàng';
-  document.title=run?mmss(rem)+' - Nhật ký 1 giờ':'Nhật ký 1 giờ'}
+  const ttl=run?mmss(rem)+' - Nhật ký 1 giờ':'Nhật ký 1 giờ';document.title=ttl;
+  try{if(window.parent!==window)window.parent.document.title=run?ttl:'UNIX Workspace'}catch{}
+  if(pipDoc){try{pipDoc.getElementById('c').textContent=mmss(rem);pipDoc.getElementById('s').textContent=$('#state').textContent;pipDoc.getElementById('b').textContent=run?'Tạm dừng':'Bắt đầu'}catch{pipDoc=null}}
+  try{localStorage.setItem('hfl.timer',JSON.stringify({run,endAt,rem}))}catch{}}
 function beep(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
   [0,.35,.7].forEach((d,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+d;o.type='sine';o.frequency.value=i===2?988:784;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.start(t);o.stop(t+.32)})}catch{}}
-function stop(){clearInterval(tm);run=false}
-function tick(){rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));if(!rem){stop();beep();$('#alert').hidden=false;setRange();$('#act').focus();toast('Hết 60 phút! Ghi lại nhật ký nhé.')}drawT()}
+function stop(){clearInterval(tm);run=false;lock(false)}
+function tick(){rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));if(!rem){stop();beep();notify();$('#alert').hidden=false;setRange();$('#act').focus();toast('Hết 60 phút! Ghi lại nhật ký nhé.')}drawT()}
 $('#go').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()}catch{}
-  if(run){rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));stop()}else{if(!rem)rem=TOTAL;$('#alert').hidden=true;endAt=Date.now()+rem*1000;run=true;tm=setInterval(tick,250)}drawT()};
+  if(run){rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));stop()}else{if(!rem)rem=TOTAL;$('#alert').hidden=true;endAt=Date.now()+rem*1000;run=true;tm=setInterval(tick,250);askNotif();lock(true)}drawT()};
 $('#reset').onclick=()=>{stop();rem=TOTAL;$('#alert').hidden=true;drawT()};
 
 /* form */
@@ -244,6 +248,24 @@ function render(){
   $('#list').innerHTML=fl.length?fl.map(l=>{const m=IMPS[l.impact];return `<div class="it ${m.c}"><div><div class="row"><span class="tag i">${m.e} ${m.l}</span><b>${esc(l.startTime)} – ${esc(l.endTime)}</b><span class="muted">${esc(l.date||'')}</span></div>
   <h4>${esc(l.activity)}</h4><div class="row" style="margin-top:6px">${l.reason?`<span class="tag">Lý do: ${esc(l.reason)}</span>`:''}${l.energy?`<span class="tag">Năng lượng: ${ENERGY[l.energy]||''}</span>`:''}</div>${l.note?`<p class="muted" style="margin:6px 0 0">${esc(l.note)}</p>`:''}</div>
   <button class="x" data-del="${l.id}" aria-label="Xóa dòng này">×</button></div>`}).join(''):'<p class="muted">Chưa có khung giờ nào ở mục này.</p>'}
+/* xem giờ ngoài trang: thông báo, giữ màn hình sáng, cửa sổ nổi */
+async function askNotif(){try{if('Notification' in window&&Notification.permission==='default')await Notification.requestPermission()}catch{}}
+function notify(){try{if('Notification' in window&&Notification.permission==='granted')new Notification('Hết 60 phút',{body:'Ghi lại 1 giờ vừa rồi vào nhật ký nhé.'})}catch{}}
+async function lock(on){try{if(on&&'wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}else if(!on&&wl){await wl.release();wl=null}}catch{}}
+document.addEventListener('visibilitychange',()=>{if(run&&document.visibilityState==='visible')lock(true)});
+addEventListener('pagehide',()=>{try{if(window.parent!==window)window.parent.document.title='UNIX Workspace'}catch{}});
+async function pip(){
+  const h=window.parent!==window?window.parent:window;let api;try{api=h.documentPictureInPicture}catch{}
+  if(!api){toast('Cửa sổ nổi chỉ có trên Chrome hoặc Edge máy tính bản mới.');return}
+  try{const w=await api.requestWindow({width:260,height:170}),d=w.document;d.title='Nhật ký 1 giờ';
+    d.body.style.cssText='margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#071014;color:#34d399;font-family:system-ui,sans-serif';
+    d.body.innerHTML='<div id="c" style="font-size:52px;font-weight:300"></div><div id="s" style="font-size:13px;opacity:.85"></div><button id="b" style="margin-top:6px;padding:7px 16px;border-radius:9px;border:0;background:#34d399;color:#052e22;font-weight:700;cursor:pointer"></button>';
+    d.getElementById('b').onclick=()=>$('#go').click();pipDoc=d;w.addEventListener('pagehide',()=>{pipDoc=null});drawT()}
+  catch{toast('Không mở được cửa sổ nổi. Thử lại hoặc dùng Chrome, Edge.')}}
+$('#pip').onclick=pip;
+try{const t=JSON.parse(localStorage.getItem('hfl.timer')||'null');
+  if(t&&t.run){const r=Math.ceil((t.endAt-Date.now())/1000);if(r>0){rem=r;endAt=t.endAt;run=true;tm=setInterval(tick,250);lock(true)}else{rem=0;$('#alert').hidden=false}}
+  else if(t&&t.rem>0)rem=t.rem}catch{}
 tl();setRange();drawForm();drawT();render();
 </script>
 </body>
