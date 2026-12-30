@@ -14,6 +14,7 @@ const LINKS: [string, string][] = [
   ["/calendar", "Calendar"],
   ["/team", "Team"],
   ["/notes", "Notes"],
+  ["/focus", "Nhật ký 1 giờ"],
   ["/sandbox", "Sandbox"],
   ["/ai", "AI Assistant"],
   ["/feedback", "Góp ý"],
