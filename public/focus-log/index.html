@@ -137,7 +137,7 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
     </details>
     <details class="cfg" id="aiBox"><summary>Giám sát bằng AI (thử nghiệm)</summary>
       <div class="cfgrow"><label for="aiGoal">Mục tiêu giờ này</label><input class="in" id="aiGoal" maxlength="120" placeholder="VD: làm đồ án STM32"></div>
-      <p class="muted" style="margin:8px 0">Web chụp màn hình khoảng 90 giây một lần và gửi cho Gemini để tự chọn 🟢🟡🔴 theo mục tiêu. Ảnh chỉ dùng để phân loại, web không lưu ảnh. Cần chia sẻ toàn bộ màn hình. Chỉ chạy khi đồng hồ đang đếm.</p>
+      <p class="muted" style="margin:8px 0">Web chụp màn hình khoảng 90 giây một lần và gửi cho Gemini để tự chọn 🟢🟡🔴 theo mục tiêu. Ảnh chỉ dùng để phân loại, web không lưu ảnh. Cần chia sẻ toàn bộ màn hình. Chỉ chạy khi đồng hồ đang đếm. Hết 60 phút, AI tự ghi tóm tắt giờ đó vào Lịch sử ghi chép (bạn vẫn sửa hoặc xoá được).</p>
       <div class="row" style="justify-content:center"><button class="btn" id="aiBtn">Bật giám sát AI</button></div>
       <div class="muted" id="aiNow" style="margin-top:8px;text-align:center" aria-live="polite"></div>
       <img id="aiThumb" alt="Khung hình AI vừa xem" hidden style="margin:8px auto 0;max-width:100%;max-height:150px;border-radius:8px;border:1px solid var(--line)">
@@ -229,7 +229,7 @@ let f={impact:'positive',reason:'',energy:'mid'},range='today',filter='all';
 
 /* mức tập trung tự đánh giá: cộng dồn số giây ở mỗi mức trong lúc đồng hồ chạy */
 let fs={st:'focus',since:Date.now(),last:Date.now(),acc:{focus:0,slight:0,lost:0}};
-let ask={on:false,at:0},hiddenAt=0,aiOn=false,aiMsg='',aiLog=[];
+let ask={on:false,at:0},hiddenAt=0,aiOn=false,aiMsg='',aiLog=[],lastAuto=null;
 const mins=s=>Math.round(s/60);
 
 /* giao diện */
@@ -283,12 +283,24 @@ function suggest(){
   const d=dur(),t=d.focus+d.slight+d.lost;if(t<60)return;
   const sc=(d.focus+d.slight*.5)/t;f.impact=sc>=.7?'positive':sc>=.4?'neutral':'distracted';if(f.impact==='positive')f.reason='';drawForm();
   const h=$('#hint');h.textContent=`Gợi ý từ đồng hồ: ${mins(d.focus)}′ tập trung, ${mins(d.slight)}′ hơi xao nhãng, ${mins(d.lost)}′ mất tập trung. Bạn có thể đổi lại.`;h.hidden=false}
+/* AI tự ghi giờ vừa rồi vào Lịch sử ghi chép (chỉ khi AI đã có ít nhất 1 nhận định chắc chắn) */
+function autoLog(){
+  const d=dur(),t=d.focus+d.slight+d.lost;if(t<60)return false;
+  const sc=(d.focus+d.slight*.5)/t,impact=sc>=.7?'positive':sc>=.4?'neutral':'distracted';
+  const e=new Date(),b=new Date(fs.t0||e-36e5),hm=x=>String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0');
+  let note=`🤖 AI: 🟢 ${mins(d.focus)}′ · 🟡 ${mins(d.slight)}′ · 🔴 ${mins(d.lost)}′ (${fs.ai||0} lần kiểm tra)`;
+  if(fs.labels&&fs.labels.length)note+='. Thấy: '+fs.labels.slice(0,4).join('; ');
+  const id='ai'+Date.now();
+  logs.unshift({id,date:today(),startTime:hm(b),endTime:hm(e),activity:($('#aiGoal').value.trim()||'Làm việc theo mục tiêu').slice(0,140),impact,reason:'',energy:'',note:note.slice(0,300),auto:true});
+  lastAuto=id;save();render();return true}
 function tick(){rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));
-  if(!rem){stop();if(aiOn)aiOff('Hết giờ, đã tắt giám sát AI.');beep();notify();suggest();$('#alert').hidden=false;setRange();$('#act').focus();toast('Hết 60 phút! Ghi lại nhật ký nhé.')}else watch();
+  if(!rem){stop();const viaAi=fs.ai>0;if(aiOn)aiOff('Hết giờ, đã tắt giám sát AI.');beep();notify();suggest();const auto=viaAi&&autoLog();
+    const al=$('#alert');al.textContent=auto?'Hết 60 phút! AI đã tự ghi giờ vừa rồi vào Lịch sử ghi chép. Muốn ghi chi tiết hơn thì điền khung bên dưới (bản của bạn sẽ thay bản AI).':'Hết 60 phút! Ghi lại 1 giờ vừa rồi ở khung bên dưới nhé.';al.hidden=false;
+    setRange();if(!auto)$('#act').focus();toast(auto?'Hết 60 phút! AI đã tự ghi vào lịch sử.':'Hết 60 phút! Ghi lại nhật ký nhé.')}else watch();
   drawT()}
 $('#go').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()}catch{}
   if(run){rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));stop()}
-  else{if(!rem)rem=TOTAL;if(rem===TOTAL){resetFs();$('#hint').hidden=true}$('#alert').hidden=true;fs.since=Date.now();fs.last=Date.now();ask.on=false;endAt=Date.now()+rem*1000;run=true;tm=setInterval(tick,250);askNotif();lock(true);if($('#autopip').checked)pip(true)}
+  else{if(!rem)rem=TOTAL;if(rem===TOTAL){resetFs();fs.t0=Date.now();$('#hint').hidden=true}$('#alert').hidden=true;fs.since=Date.now();fs.last=Date.now();ask.on=false;endAt=Date.now()+rem*1000;run=true;tm=setInterval(tick,250);askNotif();lock(true);if($('#autopip').checked)pip(true)}
   drawT()};
 $('#reset').onclick=()=>{stop();if(aiOn)aiOff('');rem=TOTAL;resetFs();$('#hint').hidden=true;$('#alert').hidden=true;drawT()};
 $('#fs').onclick=e=>{const b=e.target.closest('button');if(b)setFs(b.dataset.s)};
@@ -312,8 +324,10 @@ $('#form').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(d.e)f.energy=d.e;
   if(d.i||d.r||d.e)drawForm()});
 $('#form').onsubmit=e=>{e.preventDefault();const a=$('#act').value.trim();if(!a)return;
-  logs.unshift({id:Date.now().toString(),date:today(),startTime:$('#st').value,endTime:$('#en').value,activity:a,impact:f.impact,reason:f.impact==='positive'?'':(f.reason||'Chưa rõ mục tiêu'),energy:f.energy,note:$('#note').value.trim()});
-  save();$('#act').value='';$('#note').value='';f.reason='';$('#alert').hidden=true;$('#hint').hidden=true;if(!run)resetFs();setRange();drawForm();render();drawT();toast('Đã lưu nhật ký 1 giờ!')};
+  const rep=lastAuto&&logs.find(l=>l.id===lastAuto&&l.auto);let nt=$('#note').value.trim();
+  if(rep){logs=logs.filter(l=>l!==rep);nt=[nt,rep.note].filter(Boolean).join(' · ').slice(0,300)}lastAuto=null;
+  logs.unshift({id:Date.now().toString(),date:today(),startTime:$('#st').value,endTime:$('#en').value,activity:a,impact:f.impact,reason:f.impact==='positive'?'':(f.reason||'Chưa rõ mục tiêu'),energy:f.energy,note:nt});
+  save();$('#act').value='';$('#note').value='';f.reason='';$('#alert').hidden=true;$('#hint').hidden=true;if(!run)resetFs();setRange();drawForm();render();drawT();toast(rep?'Đã lưu, thay cho bản AI tự ghi.':'Đã lưu nhật ký 1 giờ!')};
 
 /* dữ liệu mẫu, xóa */
 $('#seed').onclick=()=>{const t=today(),S=[['13:00','14:00','Học / Code Python','positive','','high','Làm xong bài giải phương trình, tinh thần tốt.'],['12:00','13:00','Lướt ĐT / MXH','distracted','Khó quá nên né','mid','Đụng phần điều kiện biến m hơi rối nên mở TikTok.'],['11:00','12:00','Sửa lỗi vặt / Cài đặt','neutral','Làm nhiều việc cùng lúc','mid','Vừa sửa driver máy in vừa xem tài liệu Hóa.'],['10:00','11:00','Làm đồ án STM32','positive','','high','Nạp code test LED thành công.'],['09:00','10:00','Giải trí / YouTube','distracted','Khó quá nên né','low','Ngồi vào bàn nhưng chưa muốn bắt đầu.']];
@@ -360,7 +374,7 @@ function render(){
   $('#dBadge').textContent=bd;$('#dTitle').textContent=ti;$('#dText').textContent=tx;
   /* lịch sử */
   const fl=logs.filter(l=>filter==='all'||l.impact===filter);
-  $('#list').innerHTML=fl.length?fl.map(l=>{const m=IMPS[l.impact];return `<div class="it ${m.c}"><div><div class="row"><span class="tag i">${m.e} ${m.l}</span><b>${esc(l.startTime)} – ${esc(l.endTime)}</b><span class="muted">${esc(l.date||'')}</span></div>
+  $('#list').innerHTML=fl.length?fl.map(l=>{const m=IMPS[l.impact];return `<div class="it ${m.c}"><div><div class="row"><span class="tag i">${m.e} ${m.l}</span>${l.auto?'<span class="tag">🤖 AI tự ghi</span>':''}<b>${esc(l.startTime)} – ${esc(l.endTime)}</b><span class="muted">${esc(l.date||'')}</span></div>
   <h4>${esc(l.activity)}</h4><div class="row" style="margin-top:6px">${l.reason?`<span class="tag">Lý do: ${esc(l.reason)}</span>`:''}${l.energy?`<span class="tag">Năng lượng: ${ENERGY[l.energy]||''}</span>`:''}</div>${l.note?`<p class="muted" style="margin:6px 0 0">${esc(l.note)}</p>`:''}</div>
   <button class="x" data-del="${l.id}" aria-label="Xóa dòng này">×</button></div>`}).join(''):'<p class="muted">Chưa có khung giờ nào ở mục này.</p>'}
 
@@ -471,7 +485,7 @@ function aiOff(msg){
 async function aiStart(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)return toast('Trình duyệt này không hỗ trợ chia sẻ màn hình.');
   if(!$('#aiGoal').value.trim()){$('#aiGoal').focus();return toast('Nhập mục tiêu giờ này trước nhé.')}
-  if(!confirm('Giám sát bằng AI:\n\n• Web chụp màn hình khoảng 90 giây một lần và gửi cho Gemini (Google) để phân loại.\n• Ảnh chỉ dùng để phân loại rồi bỏ, web không lưu ảnh.\n• Màn hình có thể có tin nhắn hoặc thông tin cá nhân, hãy đóng chúng lại.\n• Bạn tắt bất cứ lúc nào bằng nút "Tắt giám sát AI".\n\nTiếp tục?'))return;
+  if(!confirm('Giám sát bằng AI:\n\n• Web chụp màn hình khoảng 90 giây một lần và gửi cho Gemini (Google) để phân loại.\n• Ảnh chỉ dùng để phân loại rồi bỏ, web không lưu ảnh.\n• Cuối mỗi giờ, web tự ghi một dòng tóm tắt bằng chữ (không có ảnh) vào Lịch sử ghi chép trên máy bạn.\n• Màn hình có thể có tin nhắn hoặc thông tin cá nhân, hãy đóng chúng lại.\n• Bạn tắt bất cứ lúc nào bằng nút "Tắt giám sát AI".\n\nTiếp tục?'))return;
   try{aiStream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'monitor'},audio:false})}
   catch(e){return toast(e&&e.name==='NotAllowedError'?'Bạn đã từ chối chia sẻ màn hình.':'Không bật được chia sẻ màn hình.')}
   aiTrack=aiStream.getVideoTracks()[0];
@@ -505,6 +519,7 @@ async function aiShot(){
     if(!r.ok){aiSay('AI lỗi: '+(j.error||r.status)+'. Giữ nguyên màu hiện tại.');return}
     const t=new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
     aiLog.unshift({t,level:j.level,label:j.label||'',reason:j.reason||''});aiLog=aiLog.slice(0,6);
+    if(run&&AI_LEVEL[j.level]){fs.ai=(fs.ai||0)+1;fs.labels=fs.labels||[];if(j.label&&!fs.labels.includes(j.label)&&fs.labels.length<8)fs.labels.push(j.label)}
     if(AI_LEVEL[j.level]&&run){setFs(j.level);aiSay(t+' · '+FS[j.level].e+' '+(j.label||'')+(j.reason?' — '+j.reason:''))}
     else aiSay(t+' · AI chưa chắc, giữ nguyên màu hiện tại.')
   }catch{aiSay('Không gọi được AI, sẽ thử lại.')}
