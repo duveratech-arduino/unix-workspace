@@ -108,12 +108,11 @@ export default function Dashboard() {
       </div>
 
       <NotificationsCard />
-      <UpdatesCard />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="card grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map(([label, v, warn]) => (
-          <div key={label} className="card">
-            <div className={`text-3xl font-bold ${warn ? "text-red-400" : ""}`}>{v}</div>
+          <div key={label}>
+            <div className={`text-2xl font-bold ${warn ? "text-red-400" : ""}`}>{v}</div>
             <div className="text-sm text-slate-400">{label}</div>
           </div>
         ))}
@@ -121,7 +120,7 @@ export default function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card">
-          <h2 className="mb-3 font-semibold">Hôm nay của tôi</h2>
+          <h2 className="mb-3 text-lg font-semibold">Hôm nay của tôi</h2>
           {events.length === 0 && mineToday.length === 0 && <p className="text-sm text-slate-400">Hôm nay chưa có lịch hay việc đến hạn.</p>}
           {events.map((e) => (
             <div key={e.id} className="flex justify-between border-b border-slate-800 py-2 text-sm last:border-0">
@@ -154,7 +153,7 @@ export default function Dashboard() {
         <div className="card">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-semibold">Học tập</h2>
-            <Link href="/study" className="text-xs text-slate-400 hover:text-slate-100">Mở Study</Link>
+            <Link href="/study" className="text-xs text-slate-400 hover:text-slate-100">Mở Môn học</Link>
           </div>
           {exams.length === 0 && asg.length === 0 && <p className="text-sm text-slate-400">Chưa có lịch thi hay bài tập sắp đến hạn.</p>}
           {exams.map((x) => (
@@ -174,7 +173,7 @@ export default function Dashboard() {
         <div className="card">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-semibold">Ghi chú gần đây</h2>
-            <Link href="/notes" className="text-xs text-slate-400 hover:text-slate-100">Mở Notes</Link>
+            <Link href="/notes" className="text-xs text-slate-400 hover:text-slate-100">Mở Ghi chú</Link>
           </div>
           {notes.length === 0 && <p className="text-sm text-slate-400">Chưa có ghi chú nào.</p>}
           {notes.map((n) => (
@@ -191,7 +190,7 @@ export default function Dashboard() {
           <h2 className="font-semibold">Cả nhóm · {ws.name}</h2>
           <span className="text-sm text-slate-400">{tasks.length - teamOpen}/{tasks.length} việc xong · {teamPct}%</span>
         </div>
-        {projects.length === 0 && <p className="text-sm text-slate-400">Tạo dự án đầu tiên ở mục Projects.</p>}
+        {projects.length === 0 && <p className="text-sm text-slate-400">Tạo dự án đầu tiên ở mục Dự án.</p>}
         <div className="grid gap-x-6 md:grid-cols-2">
           {projects.map((p) => {
             const pt = tasks.filter((t) => t.project_id === p.id);
@@ -206,6 +205,8 @@ export default function Dashboard() {
           })}
         </div>
       </div>
+
+      <UpdatesCard />
     </div>
   );
 }

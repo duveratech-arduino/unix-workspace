@@ -2,11 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
-body { @apply bg-slate-950 text-slate-100 antialiased; }
+body { @apply bg-slate-950 text-slate-100 antialiased; color-scheme: dark; }
+:focus-visible { @apply outline outline-2 outline-offset-2 outline-emerald-400; }
+h1 { @apply tracking-tight; }
 
 @layer components {
-  .card { @apply rounded-xl border border-slate-800 bg-slate-900 p-4; }
+  .card { @apply rounded-xl border border-slate-800 bg-slate-900 p-4 md:p-5; }
   .input { @apply w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none; }
   .btn { @apply rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50; }
   .btn-ghost { @apply rounded-lg px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-100; }
+  .nav-link { @apply flex items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm text-slate-300 hover:bg-slate-800; }
+  .nav-link[aria-current="page"] { @apply bg-emerald-500/15 font-semibold text-emerald-300; }
 }

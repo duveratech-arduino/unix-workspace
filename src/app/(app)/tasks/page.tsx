@@ -57,7 +57,7 @@ export default function TasksPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Tasks</h1>
+      <h1 className="text-2xl font-bold">Việc cần làm</h1>
       {canEdit && (
         <form onSubmit={add} className="card grid gap-2 md:grid-cols-6">
           <input className="input md:col-span-2" placeholder="Việc cần làm" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required />

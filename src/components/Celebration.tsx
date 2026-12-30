@@ -77,12 +77,12 @@ export default function Celebration() {
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} aria-label="Xem lại lời chúc" title="Xem lại lời chúc"
-        className="fixed bottom-4 right-4 z-40 h-12 w-12 rounded-full bg-red-500 text-xl shadow-lg hover:bg-red-400">🎄</button>
+        className="fixed bottom-20 right-4 md:bottom-4 z-40 h-12 w-12 rounded-full bg-red-500 text-xl shadow-lg hover:bg-red-400">🎄</button>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-[100] overflow-hidden bg-gradient-to-b from-red-950/95 via-slate-950/95 to-emerald-950/95" role="dialog" aria-modal="true" aria-label={row.title}>
+    <div className="fixed inset-0 z-[100] overflow-hidden bg-gradient-to-b from-red-950/95 via-slate-950/95 to-green-950/95" role="dialog" aria-modal="true" aria-label={row.title}>
       <style>{css}</style>
       {particles.map((p, i) => (
         <span key={i} className={`anni-p ${p.ch === "❤" ? "heart" : ""}`}

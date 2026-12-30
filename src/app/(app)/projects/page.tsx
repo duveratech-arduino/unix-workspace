@@ -35,7 +35,7 @@ export default function ProjectsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Projects</h1>
+      <h1 className="text-2xl font-bold">Dự án</h1>
       {canEdit ? (
         <form onSubmit={add} className="card flex flex-col gap-2 md:flex-row">
           <input className="input md:w-64" placeholder="Tên dự án" value={name} onChange={(e) => setName(e.target.value)} required />

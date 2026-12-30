@@ -59,7 +59,7 @@ export default function StudyPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">Study</h1>
+      <h1 className="text-2xl font-bold">Môn học</h1>
 
       <section className="space-y-3">
         <h2 className="font-semibold">Môn học và mục tiêu</h2>

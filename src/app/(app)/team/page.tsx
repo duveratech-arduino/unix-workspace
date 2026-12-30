@@ -140,7 +140,7 @@ export default function TeamPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Team</h1>
+        <h1 className="text-2xl font-bold">Thành viên</h1>
         {editingName ? (
           <form onSubmit={saveRename} className="mt-2 flex flex-col gap-2 md:flex-row">
             <input

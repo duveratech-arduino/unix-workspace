@@ -123,7 +123,7 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Calendar</h1>
+      <h1 className="text-2xl font-bold">Lịch</h1>
       <form onSubmit={addEvent} className="card grid gap-2 md:grid-cols-5">
         <input className="input" placeholder="Tên sự kiện" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required />
         <select className="input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>

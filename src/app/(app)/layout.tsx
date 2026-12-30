@@ -30,7 +30,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen flex-col md:flex-row">
         <Heartbeat />
         <Sidebar />
-        <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 pb-24 md:p-8">{children}</main>
       </div>
       <Snow />
       <DatePickerOpen />

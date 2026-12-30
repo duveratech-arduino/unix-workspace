@@ -40,7 +40,7 @@ export default function NotesPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Notes</h1>
+        <h1 className="text-2xl font-bold">Ghi chú</h1>
         <button className="btn" onClick={create}>Ghi chú mới</button>
       </div>
       <div className="grid gap-4 md:grid-cols-3">

@@ -222,7 +222,7 @@ export default function AiPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold">AI Assistant</h1>
+          <h1 className="text-2xl font-bold">Trợ lý AI</h1>
           <p className="text-sm text-slate-400">Đọc dữ liệu workspace “{ws.name}” và học tập cá nhân của bạn để tư vấn.</p>
         </div>
         {providers.length > 0 && (

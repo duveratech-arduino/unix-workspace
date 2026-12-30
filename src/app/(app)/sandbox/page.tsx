@@ -339,7 +339,7 @@ export default function SandboxPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">Sandbox</h1>
+        <h1 className="text-2xl font-bold">Tệp chung</h1>
         <p className="text-sm text-slate-400">
           {ws.name} · file và ảnh dùng chung, ai sửa hoặc tải lên thì cả nhóm thấy ngay.
           {!canEdit && " Bạn chỉ có quyền xem."}

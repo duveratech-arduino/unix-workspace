@@ -8,10 +8,10 @@ const MONEY = ["💵", "💰", "🪙", "💸"];
 // Tuyết và tiền rơi nhẹ toàn web. Không chặn bấm chuột, tắt được bằng nút ❄ (nhớ lựa chọn trên máy).
 export default function Snow() {
   const [flakes, setFlakes] = useState<Flake[]>([]);
-  const [on, setOn] = useState(true);
+  const [on, setOn] = useState(false);
 
   useEffect(() => {
-    try { if (localStorage.getItem("snow-off") === "1") setOn(false); } catch { /* bỏ qua */ }
+    try { if (localStorage.getItem("snow-off") === "0") setOn(true); } catch { /* bỏ qua */ }
     // Tạo ngẫu nhiên sau khi trang đã hiện để không lệch giữa server và trình duyệt
     setFlakes(
       Array.from({ length: 50 }, () => {
@@ -73,7 +73,7 @@ export default function Snow() {
         onClick={toggle}
         title={on ? "Tắt tuyết và tiền rơi" : "Bật tuyết và tiền rơi"}
         aria-label={on ? "Tắt tuyết và tiền rơi" : "Bật tuyết và tiền rơi"}
-        className={`fixed bottom-4 right-20 z-40 h-10 w-10 rounded-full border border-slate-700 bg-slate-900 text-lg shadow-lg hover:bg-slate-800 ${on ? "" : "opacity-50"}`}
+        className={`fixed bottom-20 right-20 md:bottom-4 z-40 h-10 w-10 rounded-full border border-slate-700 bg-slate-900 text-lg shadow-lg hover:bg-slate-800 ${on ? "" : "opacity-50"}`}
       >
         ❄
       </button>
