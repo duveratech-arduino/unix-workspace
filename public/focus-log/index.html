@@ -134,6 +134,12 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
       <label class="cfgrow"><span>Không trả lời sau 1 phút thì tự chuyển vàng, rồi đỏ</span><input type="checkbox" id="cEsc"></label>
       <label class="cfgrow"><span>Rời tab trên 2 phút thì chuyển vàng, trên 5 phút thì đỏ</span><input type="checkbox" id="cAway"></label>
     </details>
+    <details class="cfg" id="aiBox"><summary>Giám sát bằng AI (thử nghiệm)</summary>
+      <div class="cfgrow"><label for="aiGoal">Mục tiêu giờ này</label><input class="in" id="aiGoal" maxlength="120" placeholder="VD: làm đồ án STM32"></div>
+      <p class="muted" style="margin:8px 0">Web chụp màn hình khoảng 90 giây một lần và gửi cho Gemini để tự chọn 🟢🟡🔴 theo mục tiêu. Ảnh chỉ dùng để phân loại, web không lưu ảnh. Cần chia sẻ toàn bộ màn hình. Chỉ chạy khi đồng hồ đang đếm.</p>
+      <div class="row" style="justify-content:center"><button class="btn" id="aiBtn">Bật giám sát AI</button></div>
+      <div class="muted" id="aiNow" style="margin-top:8px;text-align:center" aria-live="polite"></div>
+    </details>
     <div class="alert" id="alert" role="status" hidden>Hết 60 phút! Ghi lại 1 giờ vừa rồi ở khung bên dưới nhé.</div>
   </section>
 
@@ -221,7 +227,7 @@ let f={impact:'positive',reason:'',energy:'mid'},range='today',filter='all';
 
 /* mức tập trung tự đánh giá: cộng dồn số giây ở mỗi mức trong lúc đồng hồ chạy */
 let fs={st:'focus',since:Date.now(),last:Date.now(),acc:{focus:0,slight:0,lost:0}};
-let ask={on:false,at:0},hiddenAt=0;
+let ask={on:false,at:0},hiddenAt=0,aiOn=false;
 const mins=s=>Math.round(s/60);
 
 /* giao diện */
@@ -261,7 +267,7 @@ function stop(){flush();clearInterval(tm);run=false;ask.on=false;lock(false)}
 
 /* nhắc "còn tập trung không?" và tự đổi màu khi không trả lời hoặc rời tab */
 function watch(){
-  if(!run)return;
+  if(!run||aiOn)return;
   const now=Date.now(),every=cfg.every*60000;
   if(!ask.on){
     if(every&&now-fs.last>=every){ask.on=true;ask.at=now;ping();
@@ -276,13 +282,13 @@ function suggest(){
   const sc=(d.focus+d.slight*.5)/t;f.impact=sc>=.7?'positive':sc>=.4?'neutral':'distracted';if(f.impact==='positive')f.reason='';drawForm();
   const h=$('#hint');h.textContent=`Gợi ý từ đồng hồ: ${mins(d.focus)}′ tập trung, ${mins(d.slight)}′ hơi xao nhãng, ${mins(d.lost)}′ mất tập trung. Bạn có thể đổi lại.`;h.hidden=false}
 function tick(){rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));
-  if(!rem){stop();beep();notify();suggest();$('#alert').hidden=false;setRange();$('#act').focus();toast('Hết 60 phút! Ghi lại nhật ký nhé.')}else watch();
+  if(!rem){stop();if(aiOn)aiOff('Hết giờ, đã tắt giám sát AI.');beep();notify();suggest();$('#alert').hidden=false;setRange();$('#act').focus();toast('Hết 60 phút! Ghi lại nhật ký nhé.')}else watch();
   drawT()}
 $('#go').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()}catch{}
   if(run){rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));stop()}
   else{if(!rem)rem=TOTAL;if(rem===TOTAL){resetFs();$('#hint').hidden=true}$('#alert').hidden=true;fs.since=Date.now();fs.last=Date.now();ask.on=false;endAt=Date.now()+rem*1000;run=true;tm=setInterval(tick,250);askNotif();lock(true);if($('#autopip').checked)pip(true)}
   drawT()};
-$('#reset').onclick=()=>{stop();rem=TOTAL;resetFs();$('#hint').hidden=true;$('#alert').hidden=true;drawT()};
+$('#reset').onclick=()=>{stop();if(aiOn)aiOff('');rem=TOTAL;resetFs();$('#hint').hidden=true;$('#alert').hidden=true;drawT()};
 $('#fs').onclick=e=>{const b=e.target.closest('button');if(b)setFs(b.dataset.s)};
 $('#cEvery').value=String(cfg.every);$('#cEsc').checked=!!cfg.esc;$('#cAway').checked=!!cfg.away;
 $('#cEvery').onchange=e=>{cfg.every=Number(e.target.value);saveCfg()};
@@ -439,6 +445,59 @@ try{const t=JSON.parse(localStorage.getItem('hfl.timer')||'null');
   if(t&&t.run){const r=Math.ceil((t.endAt-Date.now())/1000);if(r>0){rem=r;endAt=t.endAt;run=true;tm=setInterval(tick,250);lock(true)}else{rem=0;$('#alert').hidden=false}}
   else if(t&&t.rem>0)rem=t.rem}catch{}
 tl();setRange();drawForm();drawT();render();renderNotes();
+
+/* giám sát bằng AI: chụp màn hình định kỳ, nhờ Gemini phân loại mức tập trung */
+const AI_EVERY=90000,AI_LEVEL={focus:1,slight:1,lost:1};
+let aiStream=null,aiTrack=null,aiVideo=null,aiTimer=null,aiBusy=false;
+try{$('#aiGoal').value=localStorage.getItem('hfl.aigoal')||''}catch{}
+$('#aiGoal').oninput=e=>{try{localStorage.setItem('hfl.aigoal',e.target.value)}catch{}};
+const aiSay=t=>{$('#aiNow').textContent=t};
+async function aiToken(){try{return await window.parent.__uwToken()}catch{return null}}
+function aiOff(msg){
+  clearInterval(aiTimer);aiTimer=null;aiOn=false;
+  if(aiStream)aiStream.getTracks().forEach(t=>t.stop());
+  aiStream=aiTrack=null;if(aiVideo){aiVideo.srcObject=null;aiVideo=null}
+  $('#aiBtn').textContent='Bật giám sát AI';aiSay(msg||'');drawT()}
+async function aiStart(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)return toast('Trình duyệt này không hỗ trợ chia sẻ màn hình.');
+  if(!$('#aiGoal').value.trim()){$('#aiGoal').focus();return toast('Nhập mục tiêu giờ này trước nhé.')}
+  if(!confirm('Giám sát bằng AI:\n\n• Web chụp màn hình khoảng 90 giây một lần và gửi cho Gemini (Google) để phân loại.\n• Ảnh chỉ dùng để phân loại rồi bỏ, web không lưu ảnh.\n• Màn hình có thể có tin nhắn hoặc thông tin cá nhân, hãy đóng chúng lại.\n• Bạn tắt bất cứ lúc nào bằng nút "Tắt giám sát AI".\n\nTiếp tục?'))return;
+  try{aiStream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'monitor'},audio:false})}
+  catch(e){return toast(e&&e.name==='NotAllowedError'?'Bạn đã từ chối chia sẻ màn hình.':'Không bật được chia sẻ màn hình.')}
+  aiTrack=aiStream.getVideoTracks()[0];
+  const ds=aiTrack.getSettings&&aiTrack.getSettings().displaySurface;
+  if(ds&&ds!=='monitor'){aiOff('');return toast('Hãy chọn chia sẻ TOÀN BỘ màn hình (Entire screen), không chọn một cửa sổ hay một tab.')}
+  aiTrack.onended=()=>aiOff('Bạn đã dừng chia sẻ màn hình.');
+  aiVideo=document.createElement('video');aiVideo.muted=true;aiVideo.playsInline=true;aiVideo.srcObject=aiStream;
+  try{await aiVideo.play()}catch{}
+  aiOn=true;$('#aiBtn').textContent='Tắt giám sát AI';
+  aiSay(run?'AI đang theo dõi, kết quả đầu tiên sau ít giây…':'Đã sẵn sàng. AI bắt đầu theo dõi khi bạn bấm Bắt đầu.');
+  aiTimer=setInterval(aiShot,AI_EVERY);aiShot();drawT()}
+async function aiFrame(){
+  let src=null,w=0,h=0;
+  if('ImageCapture' in window){try{src=await new ImageCapture(aiTrack).grabFrame();w=src.width;h=src.height}catch{src=null}}
+  if(!src&&aiVideo){src=aiVideo;w=aiVideo.videoWidth;h=aiVideo.videoHeight}
+  if(!src||!w||!h)return null;
+  const k=Math.min(1,1280/Math.max(w,h)),c=document.createElement('canvas');
+  c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.6).split(',')[1]}
+async function aiShot(){
+  if(!aiOn||!run||aiBusy)return;
+  aiBusy=true;
+  try{
+    const data=await aiFrame();if(!data){aiSay('Chưa lấy được khung hình, sẽ thử lại ở lần sau.');return}
+    const tok=await aiToken();if(!tok){aiOff('Chưa đăng nhập. Hãy mở trang này từ trong UNIX Workspace.');return}
+    const r=await fetch('/api/focus/classify',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},
+      body:JSON.stringify({goal:$('#aiGoal').value.trim().slice(0,120),image:{mime:'image/jpeg',data}})});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===403){aiOff(j.error||'Tính năng này chưa mở cho tài khoản của bạn.');return}
+    if(!r.ok){aiSay('AI lỗi: '+(j.error||r.status)+'. Giữ nguyên màu hiện tại.');return}
+    const t=new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+    if(AI_LEVEL[j.level]&&run){setFs(j.level);aiSay(t+' · '+FS[j.level].e+' '+(j.label||'')+(j.reason?' — '+j.reason:''))}
+    else aiSay(t+' · AI chưa chắc, giữ nguyên màu hiện tại.')
+  }catch{aiSay('Không gọi được AI, sẽ thử lại.')}
+  finally{aiBusy=false}}
+$('#aiBtn').onclick=()=>aiOn?aiOff('Đã tắt giám sát AI.'):aiStart();
 </script>
 </body>
 </html>
