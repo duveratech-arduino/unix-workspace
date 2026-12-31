@@ -191,12 +191,13 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
 
   <section class="p c12" id="calBox" aria-label="Lịch hôm nay">
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Lịch hôm nay</h2>
-      <div class="row"><button class="btn" id="calLoad">Tải lại lịch</button></div></div>
+      <div class="row"><button class="btn pri" id="calAuto" type="button" aria-pressed="false">Chạy theo lịch</button><button class="btn" id="calLoad">Tải lại lịch</button></div></div>
     <form class="row" id="calForm" autocomplete="off"><input class="in" id="calUrl" type="password" placeholder="Dán địa chỉ bí mật iCal của Google Calendar" style="flex:1;min-width:0" aria-label="Địa chỉ iCal"><button class="btn pri">Lưu link</button></form>
     <div class="row" style="margin-top:8px;align-items:center">
       <label>Làm <input class="in" type="number" id="calWork" min="10" max="180" style="width:80px"> phút,</label>
       <label>nghỉ <input class="in" type="number" id="calRest" min="0" max="60" style="width:80px"> phút</label>
       <span class="muted">Áp dụng khi bấm AI chia. Nghỉ 0 là không chen giờ nghỉ.</span></div>
+    <p class="muted" style="margin:8px 0 0">Bấm <b>Chạy theo lịch</b> và chia sẻ toàn màn hình một lần: đồng hồ và AI tự chạy theo từng phiên, giờ nghỉ thì tạm dừng, hết phiên tự ghi vào Lịch sử ghi chép.</p>
     <div id="calNow" style="margin:12px 0 4px;font-size:18px;font-weight:700" aria-live="polite"></div>
     <div class="muted" id="calMsg"></div>
     <div id="calList" style="margin-top:8px"></div>
@@ -251,7 +252,7 @@ $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
 
 /* đồng hồ: 60 vạch, mỗi phút trôi qua sáng thêm một vạch */
-const TOTAL=3600;let rem=TOTAL,endAt=0,run=false,tm=null,ac=null,pipDoc=null,pipWin=null,wl=null;
+let TOTAL=3600,calEnd=null;let rem=TOTAL,endAt=0,run=false,tm=null,ac=null,pipDoc=null,pipWin=null,wl=null;
 $('#ticks').innerHTML=Array.from({length:60},(_,i)=>{const a=(i*6-90)*Math.PI/180,r1=i%5?82:76,r2=93;return `<line x1="${100+r1*Math.cos(a)}" y1="${100+r1*Math.sin(a)}" x2="${100+r2*Math.cos(a)}" y2="${100+r2*Math.sin(a)}"/>`}).join('');
 const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 function flush(){const n=Date.now();if(run)fs.acc[fs.st]+=(n-fs.since)/1000;fs.since=n}
@@ -261,7 +262,7 @@ function setFs(s,auto){flush();fs.st=s;if(!auto){fs.last=Date.now();ask.on=false
 function todayStats(){const sc=logs.filter(l=>l.date===today()),n=sc.length;let p=0,ne=0;sc.forEach(l=>{if(l.impact==='positive')p++;if(l.impact==='neutral')ne++});return{n,score:n?Math.round((p+ne*.5)/n*100):0}}
 function stateText(){return run?FS[fs.st].l:rem===0?'Hết giờ':rem<TOTAL?'Đã tạm dừng':'Sẵn sàng'}
 function drawT(){
-  const mn=Math.floor((TOTAL-rem)/60);$$('#ticks line').forEach((l,i)=>l.classList.toggle('on',i<mn));
+  const mn=Math.floor((TOTAL-rem)/TOTAL*60);$$('#ticks line').forEach((l,i)=>l.classList.toggle('on',i<mn));
   $('#clock').textContent=mmss(rem);$('#go').textContent=run?'Tạm dừng':(rem<TOTAL&&rem>0?'Tiếp tục':'Bắt đầu');
   $('#state').textContent=stateText();
   $('#hero').dataset.s=fs.st;
@@ -307,6 +308,7 @@ function autoLog(){
   logs.unshift({id,date:today(),startTime:hm(b),endTime:hm(e),activity:($('#aiGoal').value.trim()||'Làm việc theo mục tiêu').slice(0,140),impact,reason:'',energy:'',note:note.slice(0,300),auto:true});
   lastAuto=id;save();render();return true}
 function tick(){rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));
+  if(!rem&&calEnd){calEnd();return}
   if(!rem){stop();const viaAi=fs.ai>0;if(aiOn)aiOff('Hết giờ, đã tắt giám sát AI.');beep();notify();suggest();const auto=viaAi&&autoLog();
     const al=$('#alert');al.textContent=auto?'Hết 60 phút! AI đã tự ghi giờ vừa rồi vào Lịch sử ghi chép. Muốn ghi chi tiết hơn thì điền khung bên dưới (bản của bạn sẽ thay bản AI).':'Hết 60 phút! Ghi lại 1 giờ vừa rồi ở khung bên dưới nhé.';al.hidden=false;
     setRange();if(!auto)$('#act').focus();toast(auto?'Hết 60 phút! AI đã tự ghi vào lịch sử.':'Hết 60 phút! Ghi lại nhật ký nhé.')}else watch();
@@ -535,6 +537,7 @@ async function aiShot(){
     if(run&&AI_LEVEL[j.level]){fs.ai=(fs.ai||0)+1;fs.labels=fs.labels||[];if(j.label&&!fs.labels.includes(j.label)&&fs.labels.length<8)fs.labels.push(j.label)}
     if(AI_LEVEL[j.level]&&run){setFs(j.level);aiSay(t+' · '+FS[j.level].e+' '+(j.label||'')+(j.reason?' — '+j.reason:''))}
     else aiSay(t+' · AI chưa chắc, giữ nguyên màu hiện tại.')
+    if(run&&AI_LEVEL[j.level]&&window.calCheck)window.calCheck(j);
   }catch{aiSay('Không gọi được AI, sẽ thử lại.')}
   finally{aiBusy=false}}
 $('#aiBtn').onclick=()=>aiOn?aiOff('Đã tắt giám sát AI.'):aiStart();
@@ -548,6 +551,47 @@ function get0(k){try{return localStorage.getItem(k)||''}catch{return''}}
 const key=b=>b.start+'|'+b.title;
 const plan=b=>plans[key(b)]||(plans[key(b)]={note:b.note||'',steps:[]});
 const keep=()=>{const old=Date.now()-7*864e5;Object.keys(plans).forEach(k=>{if(parseInt(k)<old)delete plans[k]});try{localStorage.setItem('hfl.plans',JSON.stringify(plans))}catch{}};
+/* chạy tự động: mỗi phiên trên lịch là một lượt đếm, xong thì ghi vào nhật ký */
+let auto=false,phase='',seg=null;try{seg=JSON.parse(get0('hfl.seg')||'null')}catch{}
+if(seg)TOTAL=seg.total;
+const setSeg=v=>{seg=v;try{v?localStorage.setItem('hfl.seg',JSON.stringify(v)):localStorage.removeItem('hfl.seg')}catch{}};
+const resume=()=>{if(run||!seg)return;rem=Math.max(1,Math.ceil((seg.end-Date.now())/1000));endAt=Date.now()+rem*1000;fs.since=fs.last=Date.now();ask.on=false;run=true;clearInterval(tm);tm=setInterval(tick,250);lock(true)};
+const pause=()=>{if(!run)return;rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));stop()};
+function finish(){
+  if(!seg)return;
+  flush();if(run)fs.acc[fs.st]=Math.max(0,fs.acc[fs.st]-Math.max(0,Date.now()-seg.end)/1000);
+  stop();
+  const d={...fs.acc},t=d.focus+d.slight+d.lost;
+  if(t>=60){
+    const sc=(d.focus+d.slight*.5)/t,p=plans[seg.key],work=p?p.steps.filter(x=>!x.task.startsWith('☕')):[];
+    let note=`🟢 ${mins(d.focus)}′ · 🟡 ${mins(d.slight)}′ · 🔴 ${mins(d.lost)}′`+(fs.ai?`. Đúng lịch ${fs.ok||0}/${fs.ai} lần AI kiểm tra`:' (không có AI)');
+    if(work.length)note+=`. Xong ${work.filter(x=>x.done).length}/${work.length} việc`;
+    if(fs.labels&&fs.labels.length)note+='. Thấy: '+fs.labels.slice(0,4).join('; ');
+    logs.unshift({id:'cal'+Date.now(),date:new Date(seg.start).toLocaleDateString('vi-VN'),startTime:hm24(seg.from),endTime:hm24(Math.min(Date.now(),seg.end)),activity:seg.title,impact:sc>=.7?'positive':sc>=.4?'neutral':'distracted',reason:'',energy:'',note:note.slice(0,300),auto:true});
+    save();render();toast('Đã ghi phiên "'+seg.title+'" vào nhật ký.')}
+  setSeg(null);TOTAL=rem=3600;resetFs();drawT()}
+const hm24=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+calEnd=finish;
+/* AI đã so màn hình với "tên phiên: việc đang làm"; ghi lại đúng hay lệch lịch */
+let off=false;
+window.calCheck=j=>{if(!seg)return;const ok=j.level==='focus';if(ok)fs.ok=(fs.ok||0)+1;
+  aiSay((ok?'✅ Đúng lịch':'⚠️ Lệch lịch')+' · cần làm: '+$('#aiGoal').value+' · màn hình: '+(j.label||'không rõ'));
+  if(!ok&&!off){ping();try{if('Notification' in window&&Notification.permission==='granted')new Notification('Đang lệch lịch',{body:'Theo lịch: '+$('#aiGoal').value})}catch{}}
+  off=!ok};
+/* gọi mỗi giây: chỉ hành động khi chuyển phiên hoặc chuyển bước, để bạn vẫn tạm dừng bằng tay được */
+function follow(b,st){
+  const work=b&&!isBreak(b),rest=work&&st&&st.task.startsWith('☕'),id=work?key(b):'';
+  if(seg&&(seg.key!==id||Date.now()>=seg.end))finish();
+  if(!auto)return;
+  const ph=id+'|'+(st?st.i:'');if(ph===phase)return;phase=ph;
+  if(!work)return;
+  if(!seg){if(rest)return;
+    if(run||rem<TOTAL){stop();autoLog()}
+    TOTAL=rem=Math.max(1,Math.ceil((b.end-Date.now())/1000));resetFs();fs.t0=Date.now();
+    setSeg({key:id,title:b.title,start:b.start,from:Date.now(),end:b.end,total:TOTAL})}
+  const g=$('#aiGoal');g.value=(st&&!rest?b.title+': '+st.task:b.title).slice(0,120);g.dispatchEvent(new Event('input'));
+  rest?pause():resume();drawT()}
+function setAuto(v){auto=v;phase='';$('#calAuto').textContent=v?'Dừng chạy theo lịch':'Chạy theo lịch';$('#calAuto').setAttribute('aria-pressed',v)}
 /* bước đang diễn ra trong một phiên */
 const stepAt=(b,now)=>{let t=b.start;const s=plan(b).steps;for(let i=0;i<s.length;i++){const e=t+s[i].minutes*6e4;if(now>=t&&now<e)return{i,end:e,...s[i]};t=e}return null};
 function list(){
@@ -558,19 +602,35 @@ function list(){
     const wrap='padding:8px 0;border-top:1px solid var(--line);opacity:'+(x.end<=now?.5:1);
     if(br)return `<div class="row" style="${wrap}">${head}</div>`;
     let t=x.start;const cs=on?stepAt(x,now):null;
-    const steps=p.steps.map((s,j)=>{const a=t;t+=s.minutes*6e4;return `<label style="display:flex;gap:8px;padding:6px 8px;border-radius:8px;${cs&&cs.i===j?'outline:1px solid var(--pos)':''}"><input type="checkbox" data-i="${i}" data-j="${j}" ${s.done?'checked':''}><span><b>${hm(a)} – ${hm(t)}</b> ${esc(s.task)}<br><span class="muted">${esc(s.how)}</span></span></label>`}).join('');
+    const steps=p.steps.map((s,j)=>{const a=t;t+=s.minutes*6e4;const at=`data-i="${i}" data-j="${j}"`;return `<div style="padding:6px 8px;border-radius:8px;${cs&&cs.i===j?'outline:1px solid var(--pos)':''}">
+      <div class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><input type="checkbox" ${at} ${s.done?'checked':''} aria-label="Đã xong"><b style="white-space:nowrap">${hm(a)} – ${hm(t)}</b>
+      <input class="in" ${at} data-f="task" value="${esc(s.task)}" maxlength="140" placeholder="Việc cần làm" style="flex:1;min-width:0" aria-label="Việc cần làm">
+      <input class="in" type="number" ${at} data-f="minutes" value="${s.minutes}" min="1" max="720" style="width:72px" aria-label="Số phút">
+      <button class="btn" type="button" data-del="${j}" data-i="${i}" title="Xoá bước" aria-label="Xoá bước">✕</button></div>
+      <div class="muted" style="margin-left:26px">${esc(s.how)}</div></div>`}).join('');
+    const total=Math.round((x.end-x.start)/6e4),sum=p.steps.reduce((n,s)=>n+s.minutes,0);
+    const tail=`<div class="row" style="margin-top:6px;align-items:center"><button class="btn" type="button" data-add="${i}">+ Thêm bước</button>${p.steps.length&&sum!==total?`<span class="muted">Các bước cộng lại ${sum} phút, phiên dài ${total} phút.</span>`:''}</div>`;
     return `<details data-i="${i}" style="${wrap}" ${o?'open':''}><summary class="row" style="cursor:pointer">${head}</summary>
       <textarea class="in" data-i="${i}" rows="3" maxlength="1500" style="margin-top:8px;width:100%" placeholder="Nhiệm vụ trong phiên này, mỗi dòng một việc">${esc(p.note)}</textarea>
-      <button class="btn" type="button" data-ai="${i}" style="margin:6px 0">${p.steps.length?'AI chia lại':'AI chia thời gian'}</button>${steps}</details>`}).join('');
+      <button class="btn" type="button" data-ai="${i}" style="margin:6px 0">${p.steps.length?'AI chia lại':'AI chia thời gian'}</button>${steps}${tail}</details>`}).join('');
 }
 $('#calList').addEventListener('input',e=>{const t=e.target,x=blocks[t.dataset.i];if(!x)return;
-  if(t.tagName==='TEXTAREA')plan(x).note=t.value;else if(t.type==='checkbox')plan(x).steps[t.dataset.j].done=t.checked;keep()});
+  if(t.tagName==='TEXTAREA')plan(x).note=t.value;else if(t.type==='checkbox')plan(x).steps[t.dataset.j].done=t.checked;
+  else if(t.dataset.f==='task')plan(x).steps[t.dataset.j].task=t.value;
+  keep()});
+$('#calList').addEventListener('change',e=>{const t=e.target,x=blocks[t.dataset.i];if(!x||!t.dataset.f)return;
+  if(t.dataset.f==='minutes'){plan(x).steps[t.dataset.j].minutes=Math.min(720,Math.max(1,Math.round(Number(t.value))||1));keep();setTimeout(list)}
+  phase=''});
+$('#calList').addEventListener('click',e=>{const b=e.target.closest('[data-add],[data-del]');if(!b)return;
+  const x=blocks[b.dataset.add??b.dataset.i],st=plan(x).steps;
+  if(b.dataset.add!==undefined)st.push({minutes:Math.max(5,Math.round((x.end-x.start)/6e4)-st.reduce((n,s)=>n+s.minutes,0)),task:'',how:''});else st.splice(Number(b.dataset.del),1);
+  open[key(x)]=true;phase='';keep();list()});
 $('#calList').addEventListener('toggle',e=>{const x=blocks[e.target.dataset.i];if(x)open[key(x)]=e.target.open},true);
 $('#calList').addEventListener('click',async e=>{const btn=e.target.closest('[data-ai]');if(!btn)return;
-  const x=blocks[btn.dataset.ai],p=plan(x);btn.disabled=true;btn.textContent='AI đang chia…';open[key(x)]=true;
+  const x=blocks[btn.dataset.ai],p=plan(x);if(p.steps.length&&!confirm('Chia lại sẽ thay các bước bạn đã sửa và dấu tick. Tiếp tục?'))return;btn.disabled=true;btn.textContent='AI đang chia…';open[key(x)]=true;
   try{const r=await fetch('/api/focus/plan',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await aiToken())},body:JSON.stringify({title:x.title,note:p.note,every:$('#calWork').value||50,pause:$('#calRest').value||0,minutes:Math.round((x.end-x.start)/6e4)})});
     const j=await r.json().catch(()=>({}));
-    if(!r.ok)toast(j.error||'Không gọi được AI ('+r.status+').');else{p.steps=j.steps;keep()}
+    if(!r.ok)toast(j.error||'Không gọi được AI ('+r.status+').');else{p.steps=j.steps;phase='';keep()}
   }catch{toast('Không gọi được AI. Kiểm tra mạng rồi thử lại.')}
   list()});
 const get=k=>{try{return localStorage.getItem(k)||''}catch{return''}};
@@ -597,11 +657,12 @@ function draw(){
     cur=id;
     if(!first){ping();
       try{if('Notification' in window&&Notification.permission==='granted')new Notification(b?(isBreak(b)?'Đến giờ nghỉ':'Bắt đầu: '+b.title):'Hết phiên',{body:b?'Đến '+hm(b.end):next?'Tiếp theo lúc '+hm(next.start)+': '+next.title:''})}catch{}}
-    if(b&&!isBreak(b)){const g=$('#aiGoal');g.value=b.title.slice(0,120);g.dispatchEvent(new Event('input'))}
+    if(!auto&&b&&!isBreak(b)){const g=$('#aiGoal');g.value=b.title.slice(0,120);g.dispatchEvent(new Event('input'))}
     first=false;
     curStep='';list();
   }
   const st=b&&!isBreak(b)?stepAt(b,now):null,sid=st?id+st.i:'';
+  follow(b,st);
   if(sid!==curStep){if(curStep&&sid){ping();if(!$('#calList').contains(document.activeElement))list()}curStep=sid}
   $('#calNow').textContent=b?`${isBreak(b)?'Đang nghỉ':'Đang làm'}: ${b.title} · còn ${left(b.end-now)}${st?` · Bây giờ: ${st.task} (${left(st.end-now)})`:''}`:next?`Tiếp theo: ${next.title} · sau ${left(next.start-now)}`:blocks.length?'Đã hết lịch hôm nay.':'';
 }
@@ -609,6 +670,15 @@ $('#calForm').onsubmit=e=>{e.preventDefault();const v=$('#calUrl').value.trim();
   if(!v){blocks=[];$('#calList').innerHTML='';draw()}
   try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch{}load()};
 $('#calLoad').onclick=load;
+$('#calAuto').onclick=()=>{
+  if(auto){setAuto(false);finish();if(aiOn)aiOff('Đã tắt giám sát AI.');return}
+  if(!blocks.length)return toast('Chưa có lịch. Dán link iCal rồi bấm Lưu link trước.');
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()}catch{}
+  if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
+  // Trình duyệt chỉ cho chia sẻ màn hình ngay sau một cú bấm, nên bật AI tại đây và giữ suốt cả ngày
+  if(!aiOn){const g=$('#aiGoal'),now=Date.now(),b=blocks.find(x=>x.end>now&&!isBreak(x));g.value=(b?b.title:'Học tập theo lịch').slice(0,120);$('#aiBox').open=true;aiStart()}
+  setAuto(true);draw()};
+$('#reset').addEventListener('click',()=>{setAuto(false);setSeg(null);TOTAL=rem=3600;drawT()});
 [['#calWork','hfl.work','50'],['#calRest','hfl.rest','10']].forEach(([s,k,d])=>{$(s).value=get(k)||d;$(s).oninput=e=>{try{localStorage.setItem(k,e.target.value)}catch{}}});
 $('#calUrl').value=get('hfl.ical');
 setInterval(()=>{if(day!==today())load();else if(blocks.length)draw()},1000);
