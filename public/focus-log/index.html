@@ -440,7 +440,7 @@ function buildPip(w){
   const d=w.document;d.title='Nhật ký 1 giờ';
   const st=d.createElement('style');st.textContent=PIPCSS;d.head.appendChild(st);
   d.body.innerHTML='<div id="top"><div><div id="c"></div><div id="s"></div></div><button id="b"></button></div>'
-   +'<div id="cal" style="margin:8px 0;font-weight:700"></div>'
+   +'<div id="cal" style="margin:8px 0;font-weight:700"></div><div id="q"></div>'
    +'<div id="fs"><button data-s="focus">🟢 Tập trung</button><button data-s="slight">🟡 Xao nhãng</button><button data-s="lost">🔴 Mất tập trung</button></div>'
    +'<div id="ask" hidden>Còn tập trung không? Chọn mức của bạn ở trên 👆</div>'
    +'<div id="ai" hidden></div>'
@@ -450,7 +450,25 @@ function buildPip(w){
   d.querySelectorAll('#fs button').forEach(b=>b.onclick=()=>setFs(b.dataset.s));
   d.getElementById('nf').onsubmit=e=>{e.preventDefault();const i=d.getElementById('ni');addNote(i.value);i.value='';i.focus()};
   pipDoc=d;pipWin=w;pipNotes();drawT()}
+let pendingAsk=null;
+function pipAsk(){
+  const d=pipDoc,box=d&&d.getElementById('q');if(!box)return;
+  const k=pendingAsk?String(pendingAsk.id):'';if(box.dataset.k===k)return;box.dataset.k=k;box.textContent='';
+  if(!pendingAsk)return;const q=pendingAsk;
+  const el=(t,css,txt)=>{const e=d.createElement(t);e.style.cssText=css;if(txt)e.textContent=txt;return e};
+  const field='box-sizing:border-box;padding:6px 8px;border-radius:8px;border:1px solid #2f5a4a;background:#06140f;color:#fff';
+  const btn='padding:8px 10px;border-radius:8px;border:1px solid #2f5a4a;cursor:pointer;font-weight:700;';
+  const t=el('input',field+';width:100%');t.value=q.title;t.maxLength=100;t.setAttribute('aria-label','Tên việc');
+  const m=el('input',field+';width:70px');m.type='number';m.min=10;m.max=240;m.value=q.minutes;m.setAttribute('aria-label','Số phút');
+  const row=el('div','display:flex;gap:6px;align-items:center;margin-top:6px');
+  const ok=el('button',btn+'background:#34d399;color:#06140f','Làm ngay, bù sau'),no=el('button',btn+'background:transparent;color:inherit','Để sau');
+  ok.id='qok';ok.onclick=()=>q.ok(t.value,m.value);no.onclick=q.no;
+  row.append(m,el('span','','phút'),ok,no);
+  const wrap=el('div','border:1px solid #fbbf24;border-radius:10px;padding:8px;margin:8px 0');
+  wrap.append(el('b','display:block;margin-bottom:6px','Chen việc này vào ngay bây giờ?'),t,row,el('div','opacity:.7;font-size:12px;margin-top:6px','Phần bị chiếm dời xuống cuối ngày.'));
+  box.append(wrap)}
 function pipCal(){
+  try{pipAsk()}catch{}
   try{const e=pipDoc&&pipDoc.getElementById('cal');if(e)e.textContent=$('#calNow').textContent}catch{}}
 function pipRender(d,t){
   pipCal();
@@ -632,10 +650,12 @@ function ask(title,minutes){
     <div class="row" style="margin-top:8px;align-items:center"><input class="in" id="askT" maxlength="100" value="${esc(title)}" placeholder="Tên việc" style="flex:1;min-width:160px" aria-label="Tên việc"><input class="in" type="number" id="askM" min="10" max="240" value="${minutes}" style="width:80px" aria-label="Số phút"> phút</div>
     <div class="muted" style="margin:6px 0">Phần lịch bị chiếm sẽ được dời xuống cuối ngày để bù. Google Calendar không bị sửa.</div>
     <div class="row"><button class="btn pri" type="button" id="askOk">Làm ngay, bù sau</button><button class="btn" type="button" id="askNo">Để sau</button></div></div>`;
-  $('#askNo').onclick=()=>box.innerHTML='';
-  $('#askOk').onclick=()=>{const t=$('#askT').value.trim(),m=Math.min(240,Math.max(10,Math.round(Number($('#askM').value))||45));if(!t)return toast('Nhập tên việc đã.');
-    adj.push({at:Date.now(),minutes:m,title:t});box.innerHTML='';redo();
+  const close=()=>{box.innerHTML='';pendingAsk=null;pipCal()};
+  const accept=(name,mm)=>{const t=String(name).trim(),m=Math.min(240,Math.max(10,Math.round(Number(mm))||45));if(!t)return toast('Nhập tên việc đã.');
+    adj.push({at:Date.now(),minutes:m,title:t});close();redo();
     const late=Math.max(...blocks.map(b=>b.end));toast(new Date(late).toDateString()!==new Date().toDateString()?'Đã đổi lịch. Lưu ý: phần bù kéo qua nửa đêm.':'Đã đổi lịch, phần bù kết thúc lúc '+hm(late)+'.')};
+  $('#askNo').onclick=close;$('#askOk').onclick=()=>accept($('#askT').value,$('#askM').value);
+  pendingAsk={id:Date.now(),title,minutes,ok:accept,no:close};pipCal();
   setMin(false)}
 const addNote0=addNote;
 addNote=async text=>{addNote0(text);const v=String(text||'').trim();if(!v)return;
