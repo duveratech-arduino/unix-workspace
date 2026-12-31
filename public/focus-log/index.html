@@ -364,11 +364,11 @@ function toggleNote(id){const n=notes.find(x=>x.id===id);if(n){n.done=!n.done;sa
 function delNote(id){notes=notes.filter(x=>x.id!==id);saveNotes();renderNotes()}
 function renderNotes(){
   const open=notes.filter(n=>!n.done).length;$('#ntCount').textContent=open?`(${open} việc chưa xong)`:'';
-  $('#ntList').innerHTML=notes.length?notes.slice(0,30).map(n=>`<div class="nt ${n.done?'done':''}"><input type="checkbox" data-nd="${n.id}" ${n.done?'checked':''} aria-label="Đã xong"><span>${esc(n.text)}</span><small>${new Date(n.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</small><button class="x" data-nx="${n.id}" aria-label="Xóa ghi nhanh">×</button></div>`).join(''):'<p class="muted">Chưa có ghi nhanh nào. Chợt nhớ ra gì thì gõ vào đây hoặc trong cửa sổ nổi.</p>';
+  $('#ntList').innerHTML=notes.length?notes.slice(0,30).map(n=>`<div class="nt ${n.done?'done':''}"><input type="checkbox" data-nd="${n.id}" ${n.done?'checked':''} aria-label="Đã xong"><span>${esc(n.text)}</span><small>${new Date(n.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</small>${n.done?'':'<button class="x" data-ns="'+n.id+'" title="Chèn vào lịch như việc gấp" aria-label="Chèn việc gấp" style="font-size:16px">⚡</button>'}<button class="x" data-nx="${n.id}" aria-label="Xóa ghi nhanh">×</button></div>`).join(''):'<p class="muted">Chưa có ghi nhanh nào. Chợt nhớ ra gì thì gõ vào đây hoặc trong cửa sổ nổi.</p>';
   pipNotes()}
 $('#ntForm').onsubmit=e=>{e.preventDefault();addNote($('#ntIn').value);$('#ntIn').value=''};
 $('#ntList').addEventListener('change',e=>{const c=e.target.closest('[data-nd]');if(c)toggleNote(c.dataset.nd)});
-$('#ntList').addEventListener('click',e=>{const b=e.target.closest('[data-nx]');if(b)delNote(b.dataset.nx)});
+$('#ntList').addEventListener('click',e=>{const s=e.target.closest('[data-ns]');if(s){const n=notes.find(x=>x.id===s.dataset.ns);if(n&&window.calAsk)window.calAsk(n.text,45,n.id);return}const b=e.target.closest('[data-nx]');if(b)delNote(b.dataset.nx)});
 
 /* hiển thị */
 function render(){
@@ -444,9 +444,9 @@ function buildPip(w){
    +'<div id="fs"><button data-s="focus">🟢 Tập trung</button><button data-s="slight">🟡 Xao nhãng</button><button data-s="lost">🔴 Mất tập trung</button></div>'
    +'<div id="ask" hidden>Còn tập trung không? Chọn mức của bạn ở trên 👆</div>'
    +'<div id="ai" hidden></div>'
-   +'<div id="bar"></div><div id="sum"></div><div id="td"></div>'
+   +'<button id="ug" type="button" style="padding:7px;border-radius:8px;border:1px solid var(--fg);background:transparent;color:var(--fg);font-weight:700;cursor:pointer">⚡ Chèn việc gấp</button><div id="bar"></div><div id="sum"></div><div id="td"></div>'
    +'<form id="nf" autocomplete="off"><input id="ni" placeholder="Chợt nhớ ra phải làm gì…" maxlength="140"><button>+</button></form><div id="nl"></div>';
-  d.getElementById('b').onclick=()=>$('#go').click();
+  d.getElementById('b').onclick=()=>$('#go').click();d.getElementById('ug').onclick=()=>window.calAsk&&window.calAsk('',45);
   d.querySelectorAll('#fs button').forEach(b=>b.onclick=()=>setFs(b.dataset.s));
   d.getElementById('nf').onsubmit=e=>{e.preventDefault();const i=d.getElementById('ni');addNote(i.value);i.value='';i.focus()};
   pipDoc=d;pipWin=w;pipNotes();drawT()}
@@ -494,8 +494,8 @@ function pipNotes(){
     op.slice(0,4).forEach(n=>{const r=d.createElement('div');r.className='n';
       const ok=d.createElement('button');ok.textContent='✓';ok.title='Đã xong';ok.onclick=()=>toggleNote(n.id);
       const t=d.createElement('span');t.textContent=n.text;
-      const x=d.createElement('button');x.textContent='×';x.title='Xóa';x.onclick=()=>delNote(n.id);
-      r.append(ok,t,x);box.append(r)});
+      const x=d.createElement('button');x.textContent='×';x.title='Xóa';x.onclick=()=>delNote(n.id);const u=d.createElement('button');u.textContent='⚡';u.title='Chèn vào lịch như việc gấp';u.onclick=()=>window.calAsk&&window.calAsk(n.text,45,n.id);
+      r.append(ok,t,u,x);box.append(r)});
     const m=d.createElement('div');
     if(!op.length){m.className='none';m.textContent='Chưa có ghi nhanh nào.';box.append(m)}
     else if(op.length>4){m.className='more';m.textContent=`+${op.length-4} ghi nhanh nữa trong trang chính`;box.append(m)}}
@@ -504,7 +504,7 @@ async function pip(auto){
   if(pipWin){if(!auto){try{pipWin.close()}catch{}pipWin=null;pipDoc=null}return}
   const h=window.parent!==window?window.parent:window;let api;try{api=h.documentPictureInPicture}catch{}
   if(!api){if(!auto)toast('Cửa sổ nổi chỉ có trên Chrome hoặc Edge máy tính bản mới.');return}
-  try{const w=await api.requestWindow({width:310,height:520});buildPip(w);w.addEventListener('pagehide',()=>{pipDoc=null;pipWin=null})}
+  try{const w=await api.requestWindow({width:310,height:600});buildPip(w);w.addEventListener('pagehide',()=>{pipDoc=null;pipWin=null})}
   catch{if(!auto)toast('Không mở được cửa sổ nổi. Thử lại hoặc dùng Chrome, Edge.')}}
 $('#pip').onclick=()=>pip(false);
 $('#autopip').checked=(()=>{try{return localStorage.getItem('hfl.autopip')!=='0'}catch{return true}})();
@@ -588,7 +588,7 @@ $('#aiBtn').onclick=()=>aiOn?aiOff('Đã tắt giám sát AI.'):aiStart();
 <script>
 /* Lịch Google: chạy đúng theo giờ đã đặt, báo chuông khi chuyển phiên */
 (()=>{
-let blocks=[],day='',cur=null,first=true,curStep='',open={};
+let blocks=[],day='',cur=null,first=true,curStep='',open={},fromNote=null;
 let plans={};try{plans=JSON.parse(get0('hfl.plans')||'{}')}catch{}
 function get0(k){try{return localStorage.getItem(k)||''}catch{return''}}
 const key=b=>b.start+'|'+b.title;
@@ -644,7 +644,7 @@ function apply(list){
     out=next.sort((x,y)=>x.start-y.start)}
   return out}
 const redo=()=>{blocks=apply(raw);cur=null;phase='';first=true;saveAdj();draw()};
-function ask(title,minutes){
+function ask(title,minutes){fromNote=null;
   const box=$('#calAsk');
   box.innerHTML=`<div style="border:1px solid var(--neu);border-radius:10px;padding:10px;margin-top:10px"><b>Chen việc này vào ngay bây giờ?</b>
     <div class="row" style="margin-top:8px;align-items:center"><input class="in" id="askT" maxlength="100" value="${esc(title)}" placeholder="Tên việc" style="flex:1;min-width:160px" aria-label="Tên việc"><input class="in" type="number" id="askM" min="10" max="240" value="${minutes}" style="width:80px" aria-label="Số phút"> phút</div>
@@ -652,7 +652,7 @@ function ask(title,minutes){
     <div class="row"><button class="btn pri" type="button" id="askOk">Làm ngay, bù sau</button><button class="btn" type="button" id="askNo">Để sau</button></div></div>`;
   const close=()=>{box.innerHTML='';pendingAsk=null;pipCal()};
   const accept=(name,mm)=>{const t=String(name).trim(),m=Math.min(240,Math.max(10,Math.round(Number(mm))||45));if(!t)return toast('Nhập tên việc đã.');
-    adj.push({at:Date.now(),minutes:m,title:t});close();redo();
+    adj.push({at:Date.now(),minutes:m,title:t});if(fromNote){const n=notes.find(x=>x.id===fromNote);if(n&&!n.done){n.done=true;saveNotes();renderNotes()}fromNote=null}close();redo();
     const late=Math.max(...blocks.map(b=>b.end));toast(new Date(late).toDateString()!==new Date().toDateString()?'Đã đổi lịch. Lưu ý: phần bù kéo qua nửa đêm.':'Đã đổi lịch, phần bù kết thúc lúc '+hm(late)+'.')};
   $('#askNo').onclick=close;$('#askOk').onclick=()=>accept($('#askT').value,$('#askM').value);
   pendingAsk={id:Date.now(),title,minutes,ok:accept,no:close};pipCal();
@@ -770,7 +770,7 @@ $('#calForm').onsubmit=e=>{e.preventDefault();const v=$('#calUrl').value.trim();
   if(!v){blocks=[];$('#calList').innerHTML='';draw()}
   try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch{}load()};
 $('#calLoad').onclick=load;
-$('#calAdd').onclick=()=>ask('',45);
+$('#calAdd').onclick=()=>ask('',45);window.calAsk=(t,m,id)=>{ask(t,m);fromNote=id||null};
 $('#calUndo').onclick=()=>{if(confirm('Trả lịch hôm nay về như trên Google Calendar?')){adj=[];redo()}};
 const setMin=v=>{$('#calBox').classList.toggle('min',v);$('#calMin').textContent=v?'Mở rộng':'Thu gọn';$('#calMin').setAttribute('aria-expanded',!v);try{localStorage.setItem('hfl.calmin',v?'1':'0')}catch{}};
 $('#calMin').onclick=()=>setMin(!$('#calBox').classList.contains('min'));
