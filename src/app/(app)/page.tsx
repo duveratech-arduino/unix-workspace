@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
+import Collapsible from "@/components/Collapsible";
 import NotificationsCard from "@/components/NotificationsCard";
 import UpdatesCard from "@/components/UpdatesCard";
 import { ROLE_LABEL, useWorkspace } from "@/lib/workspace";
@@ -121,6 +122,7 @@ export default function Dashboard() {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card">
           <h2 className="mb-3 text-lg font-semibold">Hôm nay của tôi</h2>
+          <Collapsible maxHeight={240}>
           {events.length === 0 && mineToday.length === 0 && <p className="text-sm text-slate-400">Hôm nay chưa có lịch hay việc đến hạn.</p>}
           {events.map((e) => (
             <div key={e.id} className="flex justify-between border-b border-slate-800 py-2 text-sm last:border-0">
@@ -132,6 +134,7 @@ export default function Dashboard() {
               <span>{t.title}</span><span className={t.due_date! < today ? "text-red-400" : "text-sky-300"}>{t.due_date! < today ? "Trễ hạn" : "Hạn hôm nay"}</span>
             </div>
           ))}
+          </Collapsible>
         </div>
 
         <div className="card">
@@ -139,6 +142,7 @@ export default function Dashboard() {
             <h2 className="font-semibold">Việc của tôi</h2>
             <Link href="/tasks" className="text-xs text-slate-400 hover:text-slate-100">Xem tất cả</Link>
           </div>
+          <Collapsible maxHeight={260}>
           {mine.length === 0 && <p className="text-sm text-slate-400">Chưa có việc nào giao cho bạn.</p>}
           {mine.slice(0, 6).map((t) => (
             <div key={t.id} className="flex items-center justify-between gap-2 border-b border-slate-800 py-2 text-sm last:border-0">
@@ -148,6 +152,7 @@ export default function Dashboard() {
               {canEdit && <button className="btn-ghost" onClick={() => done(t.id)}>Xong</button>}
             </div>
           ))}
+          </Collapsible>
         </div>
 
         <div className="card">
@@ -155,6 +160,7 @@ export default function Dashboard() {
             <h2 className="font-semibold">Học tập</h2>
             <Link href="/study" className="text-xs text-slate-400 hover:text-slate-100">Mở Môn học</Link>
           </div>
+          <Collapsible maxHeight={260}>
           {exams.length === 0 && asg.length === 0 && <p className="text-sm text-slate-400">Chưa có lịch thi hay bài tập sắp đến hạn.</p>}
           {exams.map((x) => (
             <div key={x.id} className="flex justify-between border-b border-slate-800 py-2 text-sm last:border-0">
@@ -168,6 +174,7 @@ export default function Dashboard() {
               <span className={a.due_date! < today ? "text-red-400" : "text-slate-400"}>{a.due_date}{a.due_date! < today ? " (trễ)" : ""}</span>
             </div>
           ))}
+          </Collapsible>
         </div>
 
         <div className="card">
@@ -191,6 +198,7 @@ export default function Dashboard() {
           <span className="text-sm text-slate-400">{tasks.length - teamOpen}/{tasks.length} việc xong · {teamPct}%</span>
         </div>
         {projects.length === 0 && <p className="text-sm text-slate-400">Tạo dự án đầu tiên ở mục Dự án.</p>}
+        <Collapsible maxHeight={220}>
         <div className="grid gap-x-6 md:grid-cols-2">
           {projects.map((p) => {
             const pt = tasks.filter((t) => t.project_id === p.id);
@@ -204,6 +212,7 @@ export default function Dashboard() {
             );
           })}
         </div>
+        </Collapsible>
       </div>
 
       <UpdatesCard />

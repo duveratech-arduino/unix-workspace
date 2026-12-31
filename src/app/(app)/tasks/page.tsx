@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import Collapsible from "@/components/Collapsible";
 import { loadMembers, memberName, useWorkspace, type Member } from "@/lib/workspace";
 import { PRIORITY_LABEL, STATUS_LABEL, type Priority, type Project, type Status, type Task } from "@/lib/types";
 
@@ -88,6 +89,7 @@ export default function TasksPage() {
         </label>
       </div>
 
+      <Collapsible maxHeight={720}>
       <div className="space-y-2">
         {shown.length === 0 && <p className="text-sm text-slate-400">Không có việc nào.</p>}
         {shown.map((t) => {
@@ -117,6 +119,7 @@ export default function TasksPage() {
           );
         })}
       </div>
+      </Collapsible>
     </div>
   );
 }

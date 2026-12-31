@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import Collapsible from "@/components/Collapsible";
 import { onOnlineChange } from "@/lib/presence";
 import { useWorkspace } from "@/lib/workspace";
 import AdminAddMember from "@/components/AdminAddMember";
@@ -125,7 +126,9 @@ export default function AdminPage() {
         </select>
       </div>
 
-      <div className="card overflow-x-auto p-0">
+      <div className="card p-0">
+        <Collapsible flush maxHeight={520}>
+        <div className="overflow-x-auto">
         <table className="w-full min-w-[900px] text-left text-sm">
           <thead className="text-xs text-slate-400">
             <tr className="border-b border-slate-800">
@@ -176,6 +179,8 @@ export default function AdminPage() {
             })}
           </tbody>
         </table>
+        </div>
+        </Collapsible>
       </div>
 
       <p className="text-xs text-slate-500">

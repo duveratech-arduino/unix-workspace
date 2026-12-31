@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import Collapsible from "@/components/Collapsible";
 import { useWorkspace } from "@/lib/workspace";
 
 type Cat = "bug" | "idea" | "other";
@@ -157,6 +158,8 @@ export default function FeedbackPage() {
           <div className="card text-sm text-slate-400">{isSuper ? "Không có góp ý nào ở mục này." : "Bạn chưa gửi góp ý nào."}</div>
         )}
 
+        <Collapsible maxHeight={900}>
+        <div className="space-y-3">
         {shown.map((f) => (
           <div key={f.id} className="card space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -200,6 +203,8 @@ export default function FeedbackPage() {
             )}
           </div>
         ))}
+        </div>
+        </Collapsible>
       </div>
     </div>
   );
