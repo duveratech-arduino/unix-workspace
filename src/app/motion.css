@@ -1,0 +1,41 @@
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+.page-enter { animation: page-in .35s cubic-bezier(.22, 1, .36, 1) both; }
+
+.spinner {
+  width: 36px; height: 36px; border-radius: 9999px;
+  border: 3px solid rgba(148, 163, 184, .25);
+  border-top-color: #10b981;
+  animation: spin .8s linear infinite;
+}
+
+.skeleton {
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(148,163,184,.08) 25%, rgba(148,163,184,.2) 50%, rgba(148,163,184,.08) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.card { transition: border-color .2s ease, box-shadow .2s ease; }
+.card:hover { border-color: rgba(16, 185, 129, .35); }
+
+.btn, .btn-ghost { transition: transform .15s ease, filter .15s ease, background-color .2s ease, opacity .2s ease; }
+.btn:hover { filter: brightness(1.08); }
+.btn:active, .btn-ghost:active { transform: scale(.97); }
+
+nav a { transition: background-color .2s ease, color .2s ease; }
+
+/* Thêm class "stagger" vào khung chứa để các thẻ con hiện lần lượt */
+.stagger > * { animation: page-in .45s cubic-bezier(.22, 1, .36, 1) both; }
+.stagger > *:nth-child(2) { animation-delay: .05s; }
+.stagger > *:nth-child(3) { animation-delay: .1s; }
+.stagger > *:nth-child(4) { animation-delay: .15s; }
+.stagger > *:nth-child(5) { animation-delay: .2s; }
+.stagger > *:nth-child(6) { animation-delay: .25s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .stagger > *, .skeleton, .spinner { animation: none !important; }
+  .card, .btn, .btn-ghost, nav a { transition: none !important; }
+}

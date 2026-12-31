@@ -24,13 +24,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [router]);
 
-  if (!ready) return <div className="p-6 text-slate-400">Đang tải…</div>;
+  if (!ready) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 text-slate-400" role="status">
+        <div className="spinner" />
+        <span className="text-sm">Đang tải…</span>
+      </div>
+    );
+  }
   return (
     <WorkspaceProvider>
       <div className="flex min-h-screen flex-col md:flex-row">
         <Heartbeat />
         <Sidebar />
-        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 pb-24 md:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
       </div>
       <Snow />
       <DatePickerOpen />
