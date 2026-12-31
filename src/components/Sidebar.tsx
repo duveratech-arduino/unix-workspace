@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
 import { startPresence, stopPresence } from "@/lib/presence";
-import { ROLE_LABEL, useWorkspace } from "@/lib/workspace";
+import { useWorkspace } from "@/lib/workspace";
+import WorkspaceSwitcher from "@/components/WorkspaceSwitcher";
 
 type Item = { href: string; label: string };
 type Group = { label: string; short: string; icon: string; items: Item[] };
@@ -36,7 +37,7 @@ const Dot = ({ title }: { title: string }) => (
 export default function Sidebar() {
   const path = usePathname();
   const router = useRouter();
-  const { workspaces, ws, setWsId, isSuper, userId } = useWorkspace();
+  const { isSuper, userId } = useWorkspace();
   const [pending, setPending] = useState(0);
   const [newFb, setNewFb] = useState(0);
   const [menu, setMenu] = useState(false);
@@ -99,14 +100,7 @@ export default function Sidebar() {
   const lab = (
     <a href={LAB_URL} target="_blank" rel="noopener noreferrer" className="nav-link">Phòng lab học tập ↗</a>
   );
-  const picker = (
-    <div>
-      <select className="input" value={ws.id} onChange={(e) => setWsId(e.target.value)} aria-label="Chọn workspace">
-        {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-      </select>
-      <div className="mt-1 text-xs text-slate-400">Vai trò: {ROLE_LABEL[ws.role]}</div>
-    </div>
-  );
+  const picker = <WorkspaceSwitcher />;
   const account = (
     <div className="space-y-0.5 border-t border-slate-800 pt-2">
       {link("/feedback", "Góp ý", fbDot)}
