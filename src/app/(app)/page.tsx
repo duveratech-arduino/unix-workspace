@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import Collapsible from "@/components/Collapsible";
+import FocusToday from "@/components/FocusToday";
 import NotificationsCard from "@/components/NotificationsCard";
 import UpdatesCard from "@/components/UpdatesCard";
 import { ROLE_LABEL, useWorkspace } from "@/lib/workspace";
@@ -109,6 +110,8 @@ export default function Dashboard() {
       </div>
 
       <NotificationsCard />
+
+      <FocusToday />
 
       <div className="card grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map(([label, v, warn]) => (

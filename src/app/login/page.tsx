@@ -118,7 +118,7 @@ export default function LoginPage() {
         <section className="grid items-start gap-8 py-10 lg:grid-cols-[1fr_380px] lg:py-16">
           <div className="order-last space-y-6 lg:order-first">
             <span className="inline-block rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-300">
-              Tiếng Việt · Chế độ tối · Dùng được trên điện thoại
+              Tiếng Việt · Chế độ sáng và tối · Dùng được trên điện thoại
             </span>
             <h1 className="text-3xl font-bold leading-tight md:text-5xl">
               Quản lý công việc, học tập và dự án <span className="text-emerald-400">trong một nơi</span>

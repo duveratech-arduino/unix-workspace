@@ -6,7 +6,11 @@ export const metadata: Metadata = { title: "UNIX Workspace", description: "Quả
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi" className="dark">
+    <html lang="vi" className="dark" suppressHydrationWarning>
+      <head>
+        {/* đặt chủ đề trước khi vẽ trang để không bị chớp màu */}
+        <script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.theme=localStorage.getItem('hourly_focus_theme')||'dark'}catch(e){}" }} />
+      </head>
       <body>{children}</body>
     </html>
   );

@@ -2,12 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
-body { @apply bg-slate-950 text-slate-100 antialiased; color-scheme: dark; }
+:root { --slate-50:246 248 252; --slate-100:232 236 245; --slate-200:211 217 232; --slate-300:180 189 211; --slate-400:143 154 181; --slate-500:107 118 147; --slate-600:75 85 115; --slate-700:51 61 90; --slate-800:35 43 67; --slate-900:21 27 46; --slate-950:13 17 32; --emerald-50:238 243 255; --emerald-100:221 231 255; --emerald-200:194 211 255; --emerald-300:166 192 255; --emerald-400:143 176 255; --emerald-500:122 162 255; --emerald-600:90 131 232; --emerald-700:66 102 194; --emerald-800:47 74 145; --emerald-900:33 52 102; --emerald-950:20 31 64; --red-300:252 165 165; --red-400:248 113 113; --amber-300:252 211 77; --amber-400:251 191 36; --sky-300:125 211 252; --sky-400:56 189 248; --violet-300:196 181 253; --violet-400:167 139 250; color-scheme: dark; }
+:root[data-theme="light"] { --slate-50:13 17 32; --slate-100:21 27 46; --slate-200:42 50 78; --slate-300:60 69 100; --slate-400:84 94 124; --slate-500:102 112 140; --slate-600:167 176 199; --slate-700:203 210 227; --slate-800:225 229 240; --slate-900:255 255 255; --slate-950:244 246 251; --emerald-50:20 31 64; --emerald-100:33 52 102; --emerald-200:36 64 143; --emerald-300:47 79 176; --emerald-400:52 87 196; --emerald-500:59 99 214; --emerald-600:124 153 230; --emerald-700:169 188 240; --emerald-800:203 215 247; --emerald-900:227 234 252; --emerald-950:240 244 254; --red-300:185 28 28; --red-400:200 30 30; --amber-300:146 64 14; --amber-400:163 74 5; --sky-300:7 89 133; --sky-400:3 105 161; --violet-300:91 33 182; --violet-400:109 40 217; color-scheme: light; }
+body { @apply bg-slate-950 text-slate-100 antialiased; }
+/* gọn hơn trên máy tính: mọi kích thước tính theo rem thu lại cùng lúc */
+@media (min-width: 768px) { html { font-size: 15px; } }
 :focus-visible { @apply outline outline-2 outline-offset-2 outline-emerald-400; }
 h1 { @apply tracking-tight; }
 
 @layer components {
-  .card { @apply rounded-xl border border-slate-800 bg-slate-900 p-4 md:p-5; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+  .card { @apply rounded-xl border border-slate-800 bg-slate-900 p-4; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
   /* Rê chuột vào thẻ thì nổi lên (chỉ máy có chuột, tắt nếu người dùng chọn giảm chuyển động).
      Thẻ chứa phần tử fixed thì bỏ qua vì transform sẽ làm lệch chúng. Màu viền riêng (vd thẻ đỏ) vẫn được giữ. */
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -33,3 +37,9 @@ h1 { @apply tracking-tight; }
 @keyframes ux-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
 .ux-pop { animation: ux-pop .14s ease-out; }
 @media (prefers-reduced-motion: reduce) { .ux-pop { animation: none; } }
+
+/* chế độ sáng: bóng đổ nhẹ, menu và lớp nền cố định màu tối trước đây */
+[data-theme="light"] .card:hover { box-shadow: 0 10px 24px -16px rgb(21 27 46 / .35) !important; }
+[data-theme="light"] aside { background: rgb(255 255 255 / .97) !important; border-right-color: rgb(var(--slate-800)) !important; }
+[data-theme="light"] .ux-burger { background: rgb(255 255 255 / .92); border-color: rgb(var(--slate-700)); }
+[data-theme="light"] .ux-burger span { background: rgb(var(--slate-100)); }

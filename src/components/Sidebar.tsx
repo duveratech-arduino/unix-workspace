@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import ThemeToggle from "@/components/ThemeToggle";
 import { getSupabase } from "@/lib/supabase";
 import { startPresence, stopPresence } from "@/lib/presence";
 import { useWorkspace } from "@/lib/workspace";
@@ -106,6 +107,7 @@ export default function Sidebar() {
       {link("/feedback", "Góp ý", fbDot)}
       {link("/updates", "Cập nhật")}
       {isSuper && link("/admin", "Quản trị")}
+      <ThemeToggle />
       <button onClick={logout} className="nav-link w-full">Đăng xuất</button>
     </div>
   );

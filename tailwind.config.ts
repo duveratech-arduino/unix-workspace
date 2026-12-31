@@ -1,23 +1,19 @@
 import type { Config } from "tailwindcss";
 import defaultTheme from "tailwindcss/defaultTheme";
+import colors from "tailwindcss/colors";
 
-// Bảng màu chung. Ghi đè "slate" (nền, viền, chữ) và "emerald" (màu nhấn, nay là xanh dương)
-// để mọi trang đổi theo mà không phải sửa class.
+// Màu lấy từ biến CSS trong globals.css, nên đổi sáng/tối không phải sửa class ở từng trang.
+const v = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+const scale = (name: string) =>
+  Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((s) => [s, v(`${name}-${s}`)]));
+const text = (name: "red" | "amber" | "sky" | "violet") => ({ ...colors[name], 300: v(`${name}-300`), 400: v(`${name}-400`) });
+
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       fontFamily: { sans: ["Be Vietnam Pro", ...defaultTheme.fontFamily.sans] },
-      colors: {
-        slate: {
-          50: "#f6f8fc", 100: "#e8ecf5", 200: "#d3d9e8", 300: "#b4bdd3", 400: "#8f9ab5",
-          500: "#6b7693", 600: "#4b5573", 700: "#333d5a", 800: "#232b43", 900: "#151b2e", 950: "#0d1120",
-        },
-        emerald: {
-          50: "#eef3ff", 100: "#dde7ff", 200: "#c2d3ff", 300: "#a6c0ff", 400: "#8fb0ff",
-          500: "#7aa2ff", 600: "#5a83e8", 700: "#4266c2", 800: "#2f4a91", 900: "#213466", 950: "#141f40",
-        },
-      },
+      colors: { slate: scale("slate"), emerald: scale("emerald"), red: text("red"), amber: text("amber"), sky: text("sky"), violet: text("violet") },
     },
   },
   plugins: [],

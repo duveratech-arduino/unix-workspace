@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nhật ký 1 giờ</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('hourly_focus_theme')||'dark'}catch(e){}</script>
 <style>
 :root{--bg:#f1f6f3;--sf:#fff;--ink:#10231c;--mute:#5d746b;--line:#d9e5de;--acc:#059669;--pos:#059669;--neu:#d97706;--dis:#e11d48;--glow:rgba(5,150,105,.16);color-scheme:light}
@@ -104,16 +105,64 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
 @media(max-width:480px){.imp{grid-template-columns:1fr}.sp{grid-template-columns:1fr;justify-items:center}.sp>div:last-child{width:100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<style>
+/* giao diện mới: cùng tông xanh đêm với UNIX Workspace; xanh lá, vàng, đỏ chỉ dành cho mức tập trung */
+:root{--bg:#f4f6fb;--sf:#fff;--ink:#151b2e;--mute:#5a6483;--line:#dde2ef;--acc:#3b63d6;--on:#fff;--glow:rgba(59,99,214,.12)}
+[data-theme=dark]{--bg:#0d1120;--sf:#151b2e;--ink:#eef1f9;--mute:#97a1bd;--line:#252e49;--acc:#7aa2ff;--on:#0d1120;--glow:rgba(122,162,255,.13)}
+body{font-family:"Be Vietnam Pro",system-ui,"Segoe UI",sans-serif;background:radial-gradient(900px 420px at 15% -10%,var(--glow),transparent 65%),var(--bg)}
+.app{max-width:1180px}h1{font-size:26px}h2{font-size:16px}
+.p{background:var(--sf);border-radius:16px}
+.c6{grid-column:span 6}
+.pri,.toast{color:var(--on)}
+/* đồng hồ */
+.hero{display:flex;flex-direction:column}
+.hero .dial{width:min(100%,290px)}.hero .clock{font-size:62px}.hero .state{color:var(--pos)}
+.dial line{stroke-width:3}.dial line.on{stroke:var(--pos);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--pos) 70%,transparent))}
+#go{min-width:130px;padding:11px 18px}
+/* lịch: danh sách cuộn trong khung, không kéo dài trang */
+#calBox{display:flex;flex-direction:column}
+#calNow:not(:empty){padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--acc) 13%,transparent);font-size:16px}
+#calList{max-height:430px;overflow:auto;padding-right:4px;scrollbar-width:thin}
+#calBox details.cfg{margin-top:auto;padding-top:12px}#calBox details.cfg summary{text-align:left}
+/* tổng quan nằm ngang */
+.over .sc{gap:28px}.over .kp b{font-size:24px}
+/* ghi tay gập lại */
+#manual>summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-weight:650;font-size:16px}
+#manual>summary::before{content:'＋';color:var(--acc)}#manual[open]>summary::before{content:'－'}
+#manual>summary small{font-weight:400;font-size:13px;color:var(--mute)}
+#manual>form{max-width:620px;margin-top:14px}
+@media(max-width:900px){.c6{grid-column:span 12}}
+@media(max-width:480px){.hero .clock{font-size:52px}.p{padding:16px}}
+</style>
+<style>
+/* gọn: mỗi tab vừa một màn hình máy tính */
+.off{display:none!important}
+.app{padding:14px 16px 20px}header{margin-bottom:12px}h1{font-size:20px}h2{font-size:15px;margin-bottom:10px}
+header .btn{padding:6px 10px;font-size:13px}.tabs{overflow-x:auto;max-width:100%}.tabs button{white-space:nowrap;padding:6px 14px}
+.grid{gap:12px;align-items:start}.p{padding:14px}
+.hero .dial{width:190px;margin-bottom:6px}.hero .clock{font-size:42px}.hero .state{margin-top:2px}
+.hero .btn{padding:7px 12px;font-size:14px}#go{min-width:104px;padding:7px 12px}
+.fs{margin-top:10px}.fs button{padding:6px 2px;font-size:12px}.hbar{margin-top:8px;height:6px}
+details.cfg{margin-top:8px}
+#calBox .btn{padding:6px 10px;font-size:13px}#calNow:not(:empty){padding:8px 12px;font-size:15px}#calNow{margin:8px 0 2px!important}
+#calList{max-height:270px}#calList textarea{height:54px}
+.gauge{width:120px}.gauge b{font-size:28px}.sc{grid-template-columns:120px 1fr}.cell{height:22px}.kp div{padding:6px 10px}
+.donut,.sp{min-height:0}.donut{width:96px}.sp{grid-template-columns:96px 1fr}
+#calStats:empty{display:none}
+@media(max-width:900px){.sc{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <div class="app">
 <header>
-  <div><h1>Nhật ký 1 giờ</h1><p>Mỗi giờ ghi lại một lần, cuối ngày biết thời gian đã trôi đi đâu.</p></div>
+  <h1>Nhật ký 1 giờ</h1>
+  <nav class="seg tabs" id="tabs" aria-label="Các phần của nhật ký">
+    <button type="button" data-t="tt" aria-pressed="true">Tập trung</button><button type="button" data-t="tk" aria-pressed="false">Thống kê</button><button type="button" data-t="gn" aria-pressed="false">Ghi chú</button><button type="button" data-t="gt" aria-pressed="false">Ghi tay</button><button type="button" data-t="ls" aria-pressed="false">Lịch sử</button></nav>
   <div class="row"><button class="btn" id="seed">+ Dữ liệu mẫu</button><button class="btn" id="theme">Chế độ sáng</button></div>
 </header>
 
 <div class="grid">
-  <section class="p hero c5" id="hero" data-s="focus" aria-label="Đồng hồ 60 phút">
+  <section class="p hero c5" id="hero" data-tab="tt" data-s="focus" aria-label="Đồng hồ 60 phút">
     <div class="dial"><svg viewBox="0 0 200 200" aria-hidden="true"><g id="ticks"></g></svg>
       <div class="mid"><div class="clock" id="clock">60:00</div><div class="state" id="state">Sẵn sàng</div></div></div>
     <div class="row" style="justify-content:center"><button class="btn pri" id="go">Bắt đầu</button><button class="btn" id="reset">Đặt lại</button><button class="btn" id="pip" title="Chỉ có trên Chrome hoặc Edge máy tính">Cửa sổ nổi</button></div>
@@ -127,9 +176,9 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
     <div class="muted" id="hsum" style="margin-top:6px">Giờ này: chưa có dữ liệu</div>
     <div class="ask" id="ask" role="alert" hidden>Còn tập trung không? Chọn mức hiện tại của bạn ở trên.</div>
 
+    <details class="cfg"><summary>Cài đặt nhắc</summary>
     <p class="muted" style="margin:12px 0 0">Giữ tab này mở. Máy tính: cửa sổ nổi hiện khi bấm Bắt đầu, nằm trên mọi tab và có sẵn ô ghi nhanh. Điện thoại: màn hình tự giữ sáng khi đang đếm.</p>
     <label class="muted" style="display:flex;gap:6px;justify-content:center;align-items:center;margin-top:8px"><input type="checkbox" id="autopip"> Tự mở cửa sổ nổi khi bấm Bắt đầu</label>
-    <details class="cfg"><summary>Cài đặt nhắc</summary>
       <div class="cfgrow"><label for="cEvery">Hỏi "Còn tập trung không?" mỗi</label>
         <select class="in" id="cEvery"><option value="0">Tắt</option><option value="5">5 phút</option><option value="10">10 phút</option><option value="15">15 phút</option></select></div>
       <label class="cfgrow"><span>Không trả lời sau 1 phút thì tự chuyển vàng, rồi đỏ</span><input type="checkbox" id="cEsc"></label>
@@ -145,7 +194,28 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
     <div class="alert" id="alert" role="status" hidden>Hết 60 phút! Ghi lại 1 giờ vừa rồi ở khung bên dưới nhé.</div>
   </section>
 
-  <section class="p c7" aria-label="Tổng quan">
+
+
+
+
+  <section class="p c7" id="calBox" data-tab="tt" aria-label="Lịch hôm nay">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Lịch hôm nay</h2>
+      <div class="row"><button class="btn pri" id="calAuto" type="button" aria-pressed="false">Chạy theo lịch</button><button class="btn" id="calAdd" type="button">Chèn việc gấp</button><button class="btn" id="calUndo" type="button" hidden>Bỏ đổi lịch</button><button class="btn" id="calLoad">Tải lại lịch</button><button class="btn" id="calMin" type="button" aria-expanded="true">Thu gọn</button></div></div>
+    <div id="calAsk" role="alert"></div>
+    <div id="calNow" style="margin:12px 0 4px;font-size:18px;font-weight:700" aria-live="polite"></div>
+    <div class="muted" id="calMsg"></div>
+    <div id="calList" class="cal-more" style="margin-top:8px"></div>
+    <details class="cfg cal-more" id="calCfg"><summary>Cài đặt lịch và giờ nghỉ</summary>
+    <form class="row cal-more" id="calForm" autocomplete="off"><input class="in" id="calUrl" type="password" placeholder="Dán địa chỉ bí mật iCal của Google Calendar" style="flex:1;min-width:0" aria-label="Địa chỉ iCal"><button class="btn pri">Lưu link</button></form>
+    <div class="row cal-more" style="margin-top:8px;align-items:center">
+      <label>Làm <input class="in" type="number" id="calWork" min="10" max="180" style="width:80px"> phút,</label>
+      <label>nghỉ <input class="in" type="number" id="calRest" min="0" max="60" style="width:80px"> phút</label>
+      <span class="muted">Áp dụng khi bấm AI chia. Nghỉ 0 là không chen giờ nghỉ.</span></div>
+    <p class="muted cal-more" style="margin:8px 0 0">Bấm <b>Chạy theo lịch</b> và chia sẻ toàn màn hình một lần: đồng hồ và AI tự chạy theo từng phiên, giờ nghỉ thì tạm dừng, hết phiên tự ghi vào Lịch sử ghi chép.</p>
+    </details>
+    <style>#calBox.min .cal-more{display:none}</style>
+  </section>
+  <section class="p c12 over" aria-label="Tổng quan" data-tab="tk">
     <div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">Mức tập trung</h2>
       <div class="seg"><button data-r="today" aria-pressed="true">Hôm nay</button><button data-r="all" aria-pressed="false">Tất cả</button></div></div>
     <div class="sc">
@@ -155,9 +225,21 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
       <div class="tk"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div></div>
     </div>
   </section>
-
-  <section class="p c5" aria-label="Ghi nhanh">
-    <h2>Ghi lại 1 giờ vừa rồi</h2>
+    <div class="c12" id="calStats" data-tab="tk"></div>
+  <section class="p diag c6" aria-label="Chẩn đoán" data-tab="tk">
+      <span class="badge" id="dBadge">Đang chờ dữ liệu</span><h3 id="dTitle"></h3><p id="dText"></p>
+    </section>
+    <section class="p c6" aria-label="Phân bổ" data-tab="tk">
+      <h2>Thời gian đã đi đâu</h2>
+      <div class="sp"><div class="donut" id="donut"><div></div></div><div id="bars"></div></div>
+    </section>
+    <section class="p c12" aria-label="Ghi nhanh việc cần nhớ" data-tab="gn">
+      <h2>Chợt nhớ ra <span class="muted" id="ntCount"></span></h2>
+      <form id="ntForm" class="row" autocomplete="off"><input class="in" id="ntIn" maxlength="140" placeholder="Chợt nhớ ra phải làm gì thì gõ vào đây…" style="flex:1;min-width:0"><button class="btn pri">Thêm</button></form>
+      <div id="ntList" style="margin-top:8px"></div>
+    </section>
+  <section class="p c12" aria-label="Ghi tay" data-tab="gt">
+    <details id="manual"><summary><span>Ghi tay một giờ</span><small>Dùng khi không chạy theo lịch</small></summary>
     <form id="form" autocomplete="off">
       <div class="two"><div><label class="lab" style="margin-top:0" for="st">Từ</label><input class="in" type="time" id="st" required></div>
       <div><label class="lab" style="margin-top:0" for="en">Đến</label><input class="in" type="time" id="en" required></div></div>
@@ -172,41 +254,9 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
       <textarea class="in" id="note" rows="2" maxlength="200" style="resize:none" placeholder="Ví dụ: bí ở phần logic nên mở YouTube"></textarea>
       <button class="btn pri" type="submit" style="width:100%;margin-top:16px;padding:12px">Lưu vào nhật ký</button>
     </form>
+    </details>
   </section>
-
-  <div class="c7" style="display:grid;gap:16px;align-content:start">
-    <section class="p diag" aria-label="Chẩn đoán">
-      <span class="badge" id="dBadge">Đang chờ dữ liệu</span><h3 id="dTitle"></h3><p id="dText"></p>
-    </section>
-    <section class="p" aria-label="Phân bổ">
-      <h2>Thời gian đã đi đâu</h2>
-      <div class="sp"><div class="donut" id="donut"><div></div></div><div id="bars"></div></div>
-    </section>
-    <section class="p" aria-label="Ghi nhanh việc cần nhớ">
-      <h2>Chợt nhớ ra <span class="muted" id="ntCount"></span></h2>
-      <form id="ntForm" class="row" autocomplete="off"><input class="in" id="ntIn" maxlength="140" placeholder="Chợt nhớ ra phải làm gì thì gõ vào đây…" style="flex:1;min-width:0"><button class="btn pri">Thêm</button></form>
-      <div id="ntList" style="margin-top:8px"></div>
-    </section>
-  </div>
-
-  <section class="p c12" id="calBox" aria-label="Lịch hôm nay">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Lịch hôm nay</h2>
-      <div class="row"><button class="btn pri" id="calAuto" type="button" aria-pressed="false">Chạy theo lịch</button><button class="btn" id="calAdd" type="button">Chèn việc gấp</button><button class="btn" id="calUndo" type="button" hidden>Bỏ đổi lịch</button><button class="btn" id="calLoad">Tải lại lịch</button><button class="btn" id="calMin" type="button" aria-expanded="true">Thu gọn</button></div></div>
-    <form class="row cal-more" id="calForm" autocomplete="off"><input class="in" id="calUrl" type="password" placeholder="Dán địa chỉ bí mật iCal của Google Calendar" style="flex:1;min-width:0" aria-label="Địa chỉ iCal"><button class="btn pri">Lưu link</button></form>
-    <div class="row cal-more" style="margin-top:8px;align-items:center">
-      <label>Làm <input class="in" type="number" id="calWork" min="10" max="180" style="width:80px"> phút,</label>
-      <label>nghỉ <input class="in" type="number" id="calRest" min="0" max="60" style="width:80px"> phút</label>
-      <span class="muted">Áp dụng khi bấm AI chia. Nghỉ 0 là không chen giờ nghỉ.</span></div>
-    <p class="muted cal-more" style="margin:8px 0 0">Bấm <b>Chạy theo lịch</b> và chia sẻ toàn màn hình một lần: đồng hồ và AI tự chạy theo từng phiên, giờ nghỉ thì tạm dừng, hết phiên tự ghi vào Lịch sử ghi chép.</p>
-    <div id="calAsk" role="alert"></div>
-    <div id="calNow" style="margin:12px 0 4px;font-size:18px;font-weight:700" aria-live="polite"></div>
-    <div class="muted" id="calMsg"></div>
-    <div id="calList" class="cal-more" style="margin-top:8px"></div>
-    <div id="calStats"></div>
-    <style>#calBox.min .cal-more,#calBox.min #calStats{display:none}</style>
-  </section>
-
-  <section class="p c12" aria-label="Lịch sử">
+  <section class="p c12" aria-label="Lịch sử" data-tab="ls">
     <div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">Lịch sử ghi chép</h2>
       <div class="row"><div class="seg" id="flt"><button data-f="all" aria-pressed="true">Tất cả</button><button data-f="positive" aria-pressed="false">Tích cực</button><button data-f="distracted" aria-pressed="false">Phân tâm</button></div>
       <button class="btn" id="wipe" style="color:var(--dis)">Xóa toàn bộ</button></div></div>
@@ -214,6 +264,16 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
   </section>
 </div>
 </div>
+
+<script>
+function showTab(t){
+  document.querySelectorAll('[data-tab]').forEach(e=>e.classList.toggle('off',e.dataset.tab!==t));
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+  if(t==='gt')document.getElementById('manual').open=true;
+  try{localStorage.setItem('hfl.tab',t)}catch{}}
+document.getElementById('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)showTab(b.dataset.t)};
+(()=>{let t='tt';try{t=localStorage.getItem('hfl.tab')||t}catch{}showTab(t)})();
+</script>
 
 <div class="toast" id="toast" hidden></div>
 <div class="modal" id="modal" hidden><div><h3 style="margin:0 0 8px">Xóa toàn bộ nhật ký?</h3><p class="muted" style="margin:0 0 16px">Mọi dòng đã lưu trên trình duyệt này sẽ mất và không khôi phục được.</p>
@@ -252,6 +312,10 @@ const mins=s=>Math.round(s/60);
 
 /* giao diện */
 const tl=()=>$('#theme').textContent=document.documentElement.dataset.theme==='dark'?'Chế độ sáng':'Chế độ tối';
+/* trong UNIX Workspace thì dùng nút ở menu chung, ở đây chỉ làm theo */
+if(window.parent!==window)$('#theme').hidden=true;
+addEventListener('message',e=>{const t=e.origin===location.origin&&e.data&&e.data.uwTheme;if(t)document.documentElement.dataset.theme=t});
+addEventListener('storage',e=>{if(e.key===TK&&e.newValue)document.documentElement.dataset.theme=e.newValue});
 $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem(TK,t)}catch{}tl()};
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
 
@@ -298,6 +362,7 @@ function watch(){
   if(cfg.away&&document.hidden&&hiddenAt){const m=(now-hiddenAt)/60000;
     if(m>=5&&fs.st!=='lost')setFs('lost',true);else if(m>=2&&fs.st==='focus')setFs('slight',true)}}
 function suggest(){
+  $('#manual').open=true;showTab('gt');
   const d=dur(),t=d.focus+d.slight+d.lost;if(t<60)return;
   const sc=(d.focus+d.slight*.5)/t;f.impact=sc>=.7?'positive':sc>=.4?'neutral':'distracted';if(f.impact==='positive')f.reason='';drawForm();
   const h=$('#hint');h.textContent=`Gợi ý từ đồng hồ: ${mins(d.focus)}′ tập trung, ${mins(d.slight)}′ hơi xao nhãng, ${mins(d.lost)}′ mất tập trung. Bạn có thể đổi lại.`;h.hidden=false}
@@ -355,7 +420,7 @@ $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-del]');i
 $('#wipe').onclick=()=>logs.length?$('#modal').hidden=false:toast('Nhật ký đang trống.');
 $('#no').onclick=()=>$('#modal').hidden=true;
 $('#yes').onclick=()=>{logs=[];save();$('#modal').hidden=true;render();toast('Đã xóa toàn bộ nhật ký.')};
-$('.seg:not(#flt)').onclick=e=>{const b=e.target.closest('button');if(!b)return;range=b.dataset.r;$$('.seg:not(#flt) button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()};
+$('.seg:not(#flt):not(#tabs)').onclick=e=>{const b=e.target.closest('button');if(!b)return;range=b.dataset.r;$$('.seg:not(#flt):not(#tabs) button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()};
 $('#flt').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;$$('#flt button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()};
 
 /* ghi nhanh: chợt nhớ ra việc gì thì gõ vào (trang chính hoặc cửa sổ nổi) */
@@ -774,7 +839,7 @@ $('#calAdd').onclick=()=>ask('',45);window.calAsk=(t,m,id)=>{ask(t,m);fromNote=i
 $('#calUndo').onclick=()=>{if(confirm('Trả lịch hôm nay về như trên Google Calendar?')){adj=[];redo()}};
 const setMin=v=>{$('#calBox').classList.toggle('min',v);$('#calMin').textContent=v?'Mở rộng':'Thu gọn';$('#calMin').setAttribute('aria-expanded',!v);try{localStorage.setItem('hfl.calmin',v?'1':'0')}catch{}};
 $('#calMin').onclick=()=>setMin(!$('#calBox').classList.contains('min'));
-setMin(get('hfl.calmin')==='1');stats();
+setMin(get('hfl.calmin')==='1');$('#calCfg').open=!get('hfl.ical');stats();
 $('#calAuto').onclick=()=>{
   if(auto){setAuto(false);finish();if(aiOn)aiOff('Đã tắt giám sát AI.');return}
   if(!blocks.length)return toast('Chưa có lịch. Dán link iCal rồi bấm Lưu link trước.');
