@@ -36,6 +36,10 @@ Chỉ trả về JSON đúng dạng: {"steps":[{"minutes":15,"task":"...","how":
 - "task" là việc cụ thể (tối đa 12 từ). "how" nói học gì, làm thế nào, xong thì có kết quả gì (tối đa 30 từ).
 - Không bịa tên tài liệu, chương, số trang hay link. Viết tiếng Việt.`;
 
+const NOTE_SYSTEM = `Sinh viên vừa gõ một ghi chú nhanh trong lúc học. Chỉ trả về JSON: {"urgent":false,"title":"","minutes":45}
+"urgent" là true chỉ khi ghi chú nói cần làm một việc ngay hôm nay, ngoài lịch (đến hạn, sắp nộp, quên làm, việc gấp).
+Than mệt, đang ăn, ý tưởng để sau, việc không gấp thì false. "title" là tên việc ngắn gọn, "minutes" là số phút ước lượng.`;
+
 export async function POST(req: Request) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return fail("Chưa đăng nhập", 401);
@@ -55,6 +59,17 @@ export async function POST(req: Request) {
   if (!PROVIDERS.gemini?.enabled()) return fail("Gemini chưa được cấu hình", 400);
 
   const body = await req.json().catch(() => null);
+  // Đọc một ghi chú nhanh: có phải việc gấp cần chen vào lịch không
+  if (body?.mode === "note") {
+    try {
+      const raw = await callProvider("gemini", NOTE_SYSTEM,
+        [{ role: "user", content: String(body?.note ?? "").slice(0, 300) }], { json: true, maxTokens: 1000 });
+      const o = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? raw);
+      return NextResponse.json({ urgent: o.urgent === true, title: String(o.title ?? "").slice(0, 100), minutes: Math.min(240, Math.max(10, Math.round(Number(o.minutes) || 45))) });
+    } catch {
+      return fail("Lỗi khi gọi AI", 502);
+    }
+  }
   const title = String(body?.title ?? "").slice(0, 140);
   const note = String(body?.note ?? "").slice(0, 1500);
   const total = Math.round(Number(body?.minutes));

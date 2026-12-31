@@ -191,13 +191,14 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
 
   <section class="p c12" id="calBox" aria-label="Lịch hôm nay">
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Lịch hôm nay</h2>
-      <div class="row"><button class="btn pri" id="calAuto" type="button" aria-pressed="false">Chạy theo lịch</button><button class="btn" id="calLoad">Tải lại lịch</button><button class="btn" id="calMin" type="button" aria-expanded="true">Thu gọn</button></div></div>
+      <div class="row"><button class="btn pri" id="calAuto" type="button" aria-pressed="false">Chạy theo lịch</button><button class="btn" id="calAdd" type="button">Chèn việc gấp</button><button class="btn" id="calUndo" type="button" hidden>Bỏ đổi lịch</button><button class="btn" id="calLoad">Tải lại lịch</button><button class="btn" id="calMin" type="button" aria-expanded="true">Thu gọn</button></div></div>
     <form class="row cal-more" id="calForm" autocomplete="off"><input class="in" id="calUrl" type="password" placeholder="Dán địa chỉ bí mật iCal của Google Calendar" style="flex:1;min-width:0" aria-label="Địa chỉ iCal"><button class="btn pri">Lưu link</button></form>
     <div class="row cal-more" style="margin-top:8px;align-items:center">
       <label>Làm <input class="in" type="number" id="calWork" min="10" max="180" style="width:80px"> phút,</label>
       <label>nghỉ <input class="in" type="number" id="calRest" min="0" max="60" style="width:80px"> phút</label>
       <span class="muted">Áp dụng khi bấm AI chia. Nghỉ 0 là không chen giờ nghỉ.</span></div>
     <p class="muted cal-more" style="margin:8px 0 0">Bấm <b>Chạy theo lịch</b> và chia sẻ toàn màn hình một lần: đồng hồ và AI tự chạy theo từng phiên, giờ nghỉ thì tạm dừng, hết phiên tự ghi vào Lịch sử ghi chép.</p>
+    <div id="calAsk" role="alert"></div>
     <div id="calNow" style="margin:12px 0 4px;font-size:18px;font-weight:700" aria-live="polite"></div>
     <div class="muted" id="calMsg"></div>
     <div id="calList" class="cal-more" style="margin-top:8px"></div>
@@ -239,6 +240,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(logs))}catch{}};
 let notes=[];try{notes=JSON.parse(localStorage.getItem('hfl.notes')||'[]')}catch{}
 const saveNotes=()=>{try{localStorage.setItem('hfl.notes',JSON.stringify(notes))}catch{}};
 let cfg={every:10,esc:true,away:false};try{Object.assign(cfg,JSON.parse(localStorage.getItem('hfl.cfg')||'{}'))}catch{}
+if(!cfg.v2){cfg.esc=false;cfg.v2=1;try{localStorage.setItem('hfl.cfg',JSON.stringify(cfg))}catch{}}
 const saveCfg=()=>{try{localStorage.setItem('hfl.cfg',JSON.stringify(cfg))}catch{}};
 const today=()=>new Date().toLocaleDateString('vi-VN');
 let f={impact:'positive',reason:'',energy:'mid'},range='today',filter='all';
@@ -307,7 +309,7 @@ function autoLog(){
   let note=`🤖 AI: 🟢 ${mins(d.focus)}′ · 🟡 ${mins(d.slight)}′ · 🔴 ${mins(d.lost)}′ (${fs.ai||0} lần kiểm tra)`;
   if(fs.labels&&fs.labels.length)note+='. Thấy: '+fs.labels.slice(0,4).join('; ');
   const id='ai'+Date.now();
-  logs.unshift({id,date:today(),startTime:hm(b),endTime:hm(e),activity:($('#aiGoal').value.trim()||'Làm việc theo mục tiêu').slice(0,140),impact,reason:'',energy:'',note:note.slice(0,300),auto:true});
+  logs.unshift({id,m:{focus:d.focus/60,slight:d.slight/60,lost:d.lost/60},date:today(),startTime:hm(b),endTime:hm(e),activity:($('#aiGoal').value.trim()||'Làm việc theo mục tiêu').slice(0,140),impact,reason:'',energy:'',note:note.slice(0,300),auto:true});
   lastAuto=id;save();render();return true}
 function tick(){rem=Math.max(0,Math.ceil((endAt-Date.now())/1000));
   if(!rem&&calEnd){calEnd();return}
@@ -371,9 +373,13 @@ $('#ntList').addEventListener('click',e=>{const b=e.target.closest('[data-nx]');
 /* hiển thị */
 function render(){
   const sc=range==='today'?logs.filter(l=>l.date===today()):logs,n=sc.length,c={positive:0,neutral:0,distracted:0};sc.forEach(l=>c[l.impact]++);
-  const score=n?Math.round((c.positive+c.neutral*.5)/n*100):0,pct=k=>n?Math.round(c[k]/n*100):0;
+  const pct=k=>n?Math.round(c[k]/n*100):0;
+  const whole={positive:{focus:60,slight:0,lost:0},neutral:{focus:0,slight:60,lost:0},distracted:{focus:0,slight:0,lost:60}};
+  const sum={focus:0,slight:0,lost:0},addM=m=>{for(const k in sum)sum[k]+=m[k]||0};sc.forEach(l=>addM(l.m||whole[l.impact]));
+  const live=dur(),lt=live.focus+live.slight+live.lost;if(lt>=60&&(run||rem<TOTAL))addM({focus:live.focus/60,slight:live.slight/60,lost:live.lost/60});
+  const all=sum.focus+sum.slight+sum.lost,share=v=>all?Math.round(v/all*100):0,score=share(sum.focus+sum.slight*.5);
   $('#score').textContent=score+'%';$('#gauge').style.setProperty('--p',score);
-  $('#kTotal').textContent=n+' giờ';$('#kPos').textContent=pct('positive')+'%';$('#kDis').textContent=pct('distracted')+'%';
+  $('#kTotal').textContent=n+' giờ';$('#kPos').textContent=share(sum.focus)+'%';$('#kDis').textContent=share(sum.lost)+'%';
   const td=logs.filter(l=>l.date===today());
   $('#tape').innerHTML=Array.from({length:24},(_,h)=>{const l=td.find(x=>parseInt(x.startTime)===h);return `<div class="cell ${l?'f '+IMPS[l.impact].c:''}" title="${h}h${l?' - '+IMPS[l.impact].l:''}"></div>`}).join('');
   /* biểu đồ tròn + nguyên nhân */
@@ -518,6 +524,15 @@ async function aiStart(){
   aiOn=true;$('#aiBtn').textContent='Tắt giám sát AI';
   aiSay(run?'AI đang theo dõi, kết quả đầu tiên sau ít giây…':'Đã sẵn sàng. AI bắt đầu theo dõi khi bạn bấm Bắt đầu.');
   aiTimer=setInterval(aiShot,AI_EVERY);aiShot();drawT()}
+/* so hai lần chụp: hơn 0,5% điểm ảnh khác đi mới tính là màn hình có thay đổi */
+const STILL=600000;let shot=null,stillSince=0,shotAt=0;
+function motion(src){
+  const c=document.createElement('canvas');c.width=160;c.height=90;const x=c.getContext('2d');x.drawImage(src,0,0,160,90);
+  const px=x.getImageData(0,0,160,90).data,cur=new Uint8Array(14400);for(let i=0;i<14400;i++)cur[i]=(px[i*4]+px[i*4+1]+px[i*4+2])/3;
+  let diff=0;if(shot)for(let i=0;i<14400;i++)if(Math.abs(cur[i]-shot[i])>20)diff++;
+  const now=Date.now();if(!shot||diff>72||now-shotAt>180000)stillSince=now; /* nghỉ lâu giữa hai lần chụp thì tính lại */
+  shot=cur;shotAt=now;return now-stillSince>=STILL}
+let still=false;
 async function aiFrame(){
   let src=null,w=0,h=0;
   if('ImageCapture' in window){try{src=await new ImageCapture(aiTrack).grabFrame();w=src.width;h=src.height}catch{src=null}}
@@ -525,6 +540,7 @@ async function aiFrame(){
   if(!src||!w||!h)return null;
   const k=Math.min(1,1280/Math.max(w,h)),c=document.createElement('canvas');
   c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+  still=motion(c);if(still&&fs.st==='focus')setFs('slight',true);
   return c.toDataURL('image/jpeg',.6).split(',')[1]}
 async function aiShot(){
   if(!aiOn||!run||aiBusy)return;
@@ -538,6 +554,9 @@ async function aiShot(){
     const j=await r.json().catch(()=>({}));
     if(r.status===403){aiOff(j.error||'Tính năng này chưa mở cho tài khoản của bạn.');return}
     if(!r.ok){aiSay('AI lỗi: '+(j.error||r.status)+'. Giữ nguyên màu hiện tại.');return}
+    /* sang nội dung không khớp = mất tập trung; đúng nội dung nhưng đứng yên 10 phút = xao nhãng */
+    if(j.level==='slight')j.level='lost';
+    if(still&&j.level!=='lost'){j.level='slight';j.category='Màn hình đứng yên';j.label='Màn hình không đổi hơn 10 phút';j.reason=''}
     const t=new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
     aiLog.unshift({t,level:j.level,label:j.label||'',reason:j.reason||''});aiLog=aiLog.slice(0,6);
     if(run&&AI_LEVEL[j.level]){fs.ai=(fs.ai||0)+1;fs.labels=fs.labels||[];if(j.label&&!fs.labels.includes(j.label)&&fs.labels.length<8)fs.labels.push(j.label)}
@@ -573,13 +592,14 @@ function finish(){
     let note=`🟢 ${mins(d.focus)}′ · 🟡 ${mins(d.slight)}′ · 🔴 ${mins(d.lost)}′`+(fs.ai?`. Đúng lịch ${fs.ok||0}/${fs.ai} lần AI kiểm tra`:' (không có AI)');
     if(work.length)note+=`. Xong ${work.filter(x=>x.done).length}/${work.length} việc`;
     if(fs.labels&&fs.labels.length)note+='. Thấy: '+fs.labels.slice(0,4).join('; ');
-    logs.unshift({id:'cal'+Date.now(),date:new Date(seg.start).toLocaleDateString('vi-VN'),startTime:hm24(seg.from),endTime:hm24(Math.min(Date.now(),seg.end)),activity:seg.title,bad:fs.bad||{},impact:sc>=.7?'positive':sc>=.4?'neutral':'distracted',reason:'',energy:'',note:note.slice(0,300),auto:true});
+    logs.unshift({id:'cal'+Date.now(),m:{focus:d.focus/60,slight:d.slight/60,lost:d.lost/60},date:new Date(seg.start).toLocaleDateString('vi-VN'),startTime:hm24(seg.from),endTime:hm24(Math.min(Date.now(),seg.end)),activity:seg.title,bad:fs.bad||{},impact:sc>=.7?'positive':sc>=.4?'neutral':'distracted',reason:sc<.7?topBad():'',energy:'',note:note.slice(0,300),auto:true});
     save();render();stats();toast('Đã ghi phiên "'+seg.title+'" vào nhật ký.')}
   setSeg(null);TOTAL=rem=3600;resetFs();drawT()}
 const hm24=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 calEnd=finish;
+const topBad=()=>(Object.entries(fs.bad||{}).sort((a,b)=>b[1]-a[1])[0]||[''])[0];
 /* thống kê phút sai nội dung trong hôm nay và cách cải thiện */
-const TIPS={'Mạng xã hội':'Đăng xuất hoặc chặn trang trong giờ học, để điện thoại ở phòng khác.',
+const TIPS={'Màn hình đứng yên':'Đọc thì ghi chú song song. Cần rời máy thì bấm Tạm dừng để không bị tính.','Mạng xã hội':'Đăng xuất hoặc chặn trang trong giờ học, để điện thoại ở phòng khác.',
 'Video giải trí':'Đóng tab video trước khi bắt đầu, để dành làm phần thưởng trong giờ nghỉ.',
 'Game':'Thoát hẳn game và trình khởi chạy, hẹn giờ chơi sau phiên cuối.',
 'Nhắn tin':'Bật Không làm phiền, gom tin nhắn lại trả lời trong giờ nghỉ.',
@@ -587,6 +607,45 @@ const TIPS={'Mạng xã hội':'Đăng xuất hoặc chặn trang trong giờ h�
 'Học sai nội dung':'Chỉ mở tài liệu của phiên này. Việc môn khác thì ghi lại để xếp vào lịch.',
 'Việc vặt':'Gom cài đặt, sửa vặt vào một khung riêng trên lịch.',
 'Khác':'Viết ra một việc duy nhất cần xong trong 15 phút tới rồi làm ngay.'};
+Object.entries(TIPS).forEach(([k,v])=>{ADV[k]=ADV[k]||['Cách giảm "'+k+'"',v]});
+let raw=[],adj=[];try{const a=JSON.parse(get0('hfl.adj')||'{}');if(a.day===today())adj=a.list}catch{}
+const saveAdj=()=>{try{localStorage.setItem('hfl.adj',JSON.stringify({day:today(),list:adj}))}catch{}$('#calUndo').hidden=!adj.length};
+/* lịch Google giữ nguyên; thay đổi chỉ áp lên bản hiển thị: cắt chỗ cho việc gấp, phần bị chiếm dời xuống cuối ngày */
+function apply(list){
+  let out=list.slice();
+  for(const a of adj){const to=a.at+a.minutes*6e4,moved=[],next=[];
+    for(const b of out){
+      if(b.end<=a.at||b.start>=to){next.push(b);continue}
+      const lost=Math.min(b.end,to)-Math.max(b.start,a.at);
+      if(b.start<a.at)next.push({...b,end:a.at});
+      if(b.end>to)next.push({...b,start:to});
+      if(!isBreak(b))moved.push({...b,title:b.title.startsWith('Bù: ')?b.title:'Bù: '+b.title,len:lost})}
+    next.push({title:a.title,start:a.at,end:to,note:a.title});
+    let t=Math.max(...next.map(b=>b.end));
+    for(const {len,...m} of moved){next.push({...m,start:t,end:t+len});t+=len}
+    out=next.sort((x,y)=>x.start-y.start)}
+  return out}
+const redo=()=>{blocks=apply(raw);cur=null;phase='';first=true;saveAdj();draw()};
+function ask(title,minutes){
+  const box=$('#calAsk');
+  box.innerHTML=`<div style="border:1px solid var(--neu);border-radius:10px;padding:10px;margin-top:10px"><b>Chen việc này vào ngay bây giờ?</b>
+    <div class="row" style="margin-top:8px;align-items:center"><input class="in" id="askT" maxlength="100" value="${esc(title)}" placeholder="Tên việc" style="flex:1;min-width:160px" aria-label="Tên việc"><input class="in" type="number" id="askM" min="10" max="240" value="${minutes}" style="width:80px" aria-label="Số phút"> phút</div>
+    <div class="muted" style="margin:6px 0">Phần lịch bị chiếm sẽ được dời xuống cuối ngày để bù. Google Calendar không bị sửa.</div>
+    <div class="row"><button class="btn pri" type="button" id="askOk">Làm ngay, bù sau</button><button class="btn" type="button" id="askNo">Để sau</button></div></div>`;
+  $('#askNo').onclick=()=>box.innerHTML='';
+  $('#askOk').onclick=()=>{const t=$('#askT').value.trim(),m=Math.min(240,Math.max(10,Math.round(Number($('#askM').value))||45));if(!t)return toast('Nhập tên việc đã.');
+    adj.push({at:Date.now(),minutes:m,title:t});box.innerHTML='';redo();
+    const late=Math.max(...blocks.map(b=>b.end));toast(new Date(late).toDateString()!==new Date().toDateString()?'Đã đổi lịch. Lưu ý: phần bù kéo qua nửa đêm.':'Đã đổi lịch, phần bù kết thúc lúc '+hm(late)+'.')};
+  setMin(false)}
+const addNote0=addNote;
+addNote=async text=>{addNote0(text);const v=String(text||'').trim();if(!v)return;
+  let j=null;
+  try{const r=await fetch('/api/focus/plan',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await aiToken())},body:JSON.stringify({mode:'note',note:v})});if(r.ok)j=await r.json()}catch{}
+  /* không gọi được AI thì đoán theo từ khoá */
+  if(!j)j={urgent:/đến hạn|hạn nộp|deadline|gấp|quên làm|phải nộp/i.test(v),title:v.slice(0,100),minutes:45};
+  if(!j.urgent)return;
+  ask(j.title||v.slice(0,100),j.minutes);ping();
+  try{if('Notification' in window&&Notification.permission==='granted')new Notification('Đổi lịch?',{body:'Mở trang Nhật ký để trả lời: '+(j.title||v)})}catch{}};
 function stats(){
   const sum={};logs.filter(l=>l.date===today()&&l.bad).forEach(l=>Object.entries(l.bad).forEach(([k,v])=>sum[k]=(sum[k]||0)+v));
   const rows=Object.entries(sum).filter(x=>x[1]>=30).sort((a,b)=>b[1]-a[1]);
@@ -666,7 +725,7 @@ async function load(){
     const r=await fetch('/api/focus/calendar',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await aiToken())},body:JSON.stringify({url,from,to:d.getTime()})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok){msg(j.error||'Không tải được lịch ('+r.status+').');return}
-    blocks=j.blocks;if(!$('#calList').contains(document.activeElement)){cur=null;first=true}msg(blocks.length?'Cập nhật lúc '+hm(Date.now()):'Hôm nay lịch chưa có sự kiện theo giờ.');draw()
+    raw=j.blocks;blocks=apply(raw);$('#calUndo').hidden=!adj.length;if(!$('#calList').contains(document.activeElement)){cur=null;first=true}msg(blocks.length?'Cập nhật lúc '+hm(Date.now()):'Hôm nay lịch chưa có sự kiện theo giờ.');draw()
   }catch{msg('Không tải được lịch. Kiểm tra mạng rồi bấm Tải lại lịch.')}
 }
 function draw(){
@@ -691,6 +750,8 @@ $('#calForm').onsubmit=e=>{e.preventDefault();const v=$('#calUrl').value.trim();
   if(!v){blocks=[];$('#calList').innerHTML='';draw()}
   try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch{}load()};
 $('#calLoad').onclick=load;
+$('#calAdd').onclick=()=>ask('',45);
+$('#calUndo').onclick=()=>{if(confirm('Trả lịch hôm nay về như trên Google Calendar?')){adj=[];redo()}};
 const setMin=v=>{$('#calBox').classList.toggle('min',v);$('#calMin').textContent=v?'Mở rộng':'Thu gọn';$('#calMin').setAttribute('aria-expanded',!v);try{localStorage.setItem('hfl.calmin',v?'1':'0')}catch{}};
 $('#calMin').onclick=()=>setMin(!$('#calBox').classList.contains('min'));
 setMin(get('hfl.calmin')==='1');stats();
@@ -707,6 +768,7 @@ $('#reset').addEventListener('click',()=>{setAuto(false);setSeg(null);TOTAL=rem=
 $('#calUrl').value=get('hfl.ical');
 setInterval(()=>{if(day!==today())load();else if(blocks.length)draw()},1000);
 setInterval(load,600000);
+setInterval(()=>{if(run)render()},30000);
 load();
 })();
 </script>
