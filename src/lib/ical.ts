@@ -1,6 +1,6 @@
 import ICAL from "ical.js";
 
-export type Block = { title: string; start: number; end: number };
+export type Block = { title: string; start: number; end: number; note: string };
 
 // Lấy các sự kiện (kể cả lặp lại) nằm trong khoảng [from, to). Bỏ sự kiện cả ngày và đã huỷ.
 export function blocksBetween(ics: string, from: number, to: number): Block[] {
@@ -16,7 +16,8 @@ export function blocksBetween(ics: string, from: number, to: number): Block[] {
     const start = s.toJSDate().getTime(), end = f.toJSDate().getTime();
     if (end > from && start < to && end > start) {
       const title = (e.summary || "(không tên)").slice(0, 140);
-      out.set(`${e.uid}|${start}`, { title, start, end });
+      const note = (e.description || "").replace(/<br\s*\/?>|<\/(p|li|div)>/gi, "\n").replace(/<[^>]*>/g, "").trim().slice(0, 1500);
+      out.set(`${e.uid}|${start}`, { title, start, end, note });
     }
   };
 

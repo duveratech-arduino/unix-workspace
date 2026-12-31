@@ -538,7 +538,37 @@ $('#aiBtn').onclick=()=>aiOn?aiOff('Đã tắt giám sát AI.'):aiStart();
 <script>
 /* Lịch Google: chạy đúng theo giờ đã đặt, báo chuông khi chuyển phiên */
 (()=>{
-let blocks=[],day='',cur=null,first=true;
+let blocks=[],day='',cur=null,first=true,curStep='',open={};
+let plans={};try{plans=JSON.parse(get0('hfl.plans')||'{}')}catch{}
+function get0(k){try{return localStorage.getItem(k)||''}catch{return''}}
+const key=b=>b.start+'|'+b.title;
+const plan=b=>plans[key(b)]||(plans[key(b)]={note:b.note||'',steps:[]});
+const keep=()=>{const old=Date.now()-7*864e5;Object.keys(plans).forEach(k=>{if(parseInt(k)<old)delete plans[k]});try{localStorage.setItem('hfl.plans',JSON.stringify(plans))}catch{}};
+/* bước đang diễn ra trong một phiên */
+const stepAt=(b,now)=>{let t=b.start;const s=plan(b).steps;for(let i=0;i<s.length;i++){const e=t+s[i].minutes*6e4;if(now>=t&&now<e)return{i,end:e,...s[i]};t=e}return null};
+function list(){
+  const now=Date.now();
+  $('#calList').innerHTML=blocks.map((x,i)=>{
+    const on=x.start<=now&&now<x.end,br=isBreak(x),p=br?null:plan(x),o=open[key(x)]??on;
+    const head=`<span style="flex:1;font-weight:${on?700:400}">${br?'☕':'📘'} ${esc(x.title)}</span><span class="muted">${hm(x.start)} – ${hm(x.end)}</span>`;
+    const wrap='padding:8px 0;border-top:1px solid var(--line);opacity:'+(x.end<=now?.5:1);
+    if(br)return `<div class="row" style="${wrap}">${head}</div>`;
+    let t=x.start;const cs=on?stepAt(x,now):null;
+    const steps=p.steps.map((s,j)=>{const a=t;t+=s.minutes*6e4;return `<label style="display:flex;gap:8px;padding:6px 8px;border-radius:8px;${cs&&cs.i===j?'outline:1px solid var(--pos)':''}"><input type="checkbox" data-i="${i}" data-j="${j}" ${s.done?'checked':''}><span><b>${hm(a)} – ${hm(t)}</b> ${esc(s.task)}<br><span class="muted">${esc(s.how)}</span></span></label>`}).join('');
+    return `<details data-i="${i}" style="${wrap}" ${o?'open':''}><summary class="row" style="cursor:pointer">${head}</summary>
+      <textarea class="in" data-i="${i}" rows="3" maxlength="1500" style="margin-top:8px;width:100%" placeholder="Nhiệm vụ trong phiên này, mỗi dòng một việc">${esc(p.note)}</textarea>
+      <button class="btn" type="button" data-ai="${i}" style="margin:6px 0">${p.steps.length?'AI chia lại':'AI chia thời gian'}</button>${steps}</details>`}).join('');
+}
+$('#calList').addEventListener('input',e=>{const t=e.target,x=blocks[t.dataset.i];if(!x)return;
+  if(t.tagName==='TEXTAREA')plan(x).note=t.value;else if(t.type==='checkbox')plan(x).steps[t.dataset.j].done=t.checked;keep()});
+$('#calList').addEventListener('toggle',e=>{const x=blocks[e.target.dataset.i];if(x)open[key(x)]=e.target.open},true);
+$('#calList').addEventListener('click',async e=>{const btn=e.target.closest('[data-ai]');if(!btn)return;
+  const x=blocks[btn.dataset.ai],p=plan(x);btn.disabled=true;btn.textContent='AI đang chia…';open[key(x)]=true;
+  try{const r=await fetch('/api/focus/plan',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await aiToken())},body:JSON.stringify({title:x.title,note:p.note,minutes:Math.round((x.end-x.start)/6e4)})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)toast(j.error||'Không gọi được AI ('+r.status+').');else{p.steps=j.steps;keep()}
+  }catch{toast('Không gọi được AI. Kiểm tra mạng rồi thử lại.')}
+  list()});
 const get=k=>{try{return localStorage.getItem(k)||''}catch{return''}};
 const hm=t=>new Date(t).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
 const isBreak=b=>/(^|[^\p{L}])(nghỉ|giải lao|break|ăn|ngủ)([^\p{L}]|$)/iu.test(b.title);
@@ -553,7 +583,7 @@ async function load(){
     const r=await fetch('/api/focus/calendar',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await aiToken())},body:JSON.stringify({url,from,to:d.getTime()})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok){msg(j.error||'Không tải được lịch ('+r.status+').');return}
-    blocks=j.blocks;cur=null;first=true;msg(blocks.length?'Cập nhật lúc '+hm(Date.now()):'Hôm nay lịch chưa có sự kiện theo giờ.');draw()
+    blocks=j.blocks;if(!$('#calList').contains(document.activeElement)){cur=null;first=true}msg(blocks.length?'Cập nhật lúc '+hm(Date.now()):'Hôm nay lịch chưa có sự kiện theo giờ.');draw()
   }catch{msg('Không tải được lịch. Kiểm tra mạng rồi bấm Tải lại lịch.')}
 }
 function draw(){
@@ -565,9 +595,11 @@ function draw(){
       try{if('Notification' in window&&Notification.permission==='granted')new Notification(b?(isBreak(b)?'Đến giờ nghỉ':'Bắt đầu: '+b.title):'Hết phiên',{body:b?'Đến '+hm(b.end):next?'Tiếp theo lúc '+hm(next.start)+': '+next.title:''})}catch{}}
     if(b&&!isBreak(b)){const g=$('#aiGoal');g.value=b.title.slice(0,120);g.dispatchEvent(new Event('input'))}
     first=false;
-    $('#calList').innerHTML=blocks.map(x=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);opacity:${x.end<=now?.45:1};font-weight:${x===b?700:400}"><span>${isBreak(x)?'☕':'📘'} ${esc(x.title)}</span><span class="muted">${hm(x.start)} – ${hm(x.end)}</span></div>`).join('');
+    curStep='';list();
   }
-  $('#calNow').textContent=b?`${isBreak(b)?'Đang nghỉ':'Đang làm'}: ${b.title} · còn ${left(b.end-now)}`:next?`Tiếp theo: ${next.title} · sau ${left(next.start-now)}`:blocks.length?'Đã hết lịch hôm nay.':'';
+  const st=b&&!isBreak(b)?stepAt(b,now):null,sid=st?id+st.i:'';
+  if(sid!==curStep){if(curStep&&sid){ping();if(!$('#calList').contains(document.activeElement))list()}curStep=sid}
+  $('#calNow').textContent=b?`${isBreak(b)?'Đang nghỉ':'Đang làm'}: ${b.title} · còn ${left(b.end-now)}${st?` · Bây giờ: ${st.task} (${left(st.end-now)})`:''}`:next?`Tiếp theo: ${next.title} · sau ${left(next.start-now)}`:blocks.length?'Đã hết lịch hôm nay.':'';
 }
 $('#calForm').onsubmit=e=>{e.preventDefault();const v=$('#calUrl').value.trim();try{v?localStorage.setItem('hfl.ical',v):localStorage.removeItem('hfl.ical')}catch{}
   if(!v){blocks=[];$('#calList').innerHTML='';draw()}
