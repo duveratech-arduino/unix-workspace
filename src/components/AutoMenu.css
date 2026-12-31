@@ -1,0 +1,64 @@
+/* Menu thụt vào. Chỉnh độ rộng menu bằng --menu-w. */
+:root{--menu-w:15rem}
+
+@keyframes ux-handle{50%{box-shadow:0 0 24px rgb(52 211 153 / 1);transform:scaleY(1.18)}}
+
+aside{
+  position:fixed!important;top:0;left:0;bottom:0;
+  height:100vh!important;height:100dvh!important;
+  width:var(--menu-w)!important;max-width:86vw;
+  z-index:60;overflow-x:hidden;overflow-y:auto;
+  background:rgb(2 6 23 / .97);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border:0!important;border-right:1px solid rgb(30 41 59)!important;
+  transform:translateX(-105%);
+  transition:transform .42s cubic-bezier(.22,1,.36,1) .22s,box-shadow .3s ease;
+}
+aside nav{flex-direction:column!important;overflow-x:visible!important}
+
+/* nút ba gạch (chỉ điện thoại) và lớp mờ phía sau menu */
+.ux-burger{
+  position:fixed;top:.75rem;left:.75rem;z-index:70;width:2.75rem;height:2.75rem;border-radius:.8rem;
+  border:1px solid rgb(51 65 85);background:rgb(15 23 42 / .92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;
+  transition:transform .25s cubic-bezier(.34,1.56,.64,1),border-color .2s ease,box-shadow .2s ease;
+}
+.ux-burger span{display:block;width:20px;height:2px;border-radius:2px;background:#e2e8f0;transition:transform .35s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.ux-burger:active{transform:scale(.9)}
+.ux-backdrop{position:fixed;inset:0;z-index:55;background:rgb(0 0 0 / .55);opacity:0;pointer-events:none;transition:opacity .3s ease}
+body.ux-menu-open .ux-burger{border-color:rgb(52 211 153);box-shadow:0 0 18px -4px rgb(52 211 153 / .7)}
+body.ux-menu-open .ux-burger span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+body.ux-menu-open .ux-burger span:nth-child(2){opacity:0}
+body.ux-menu-open .ux-burger span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+body.ux-menu-open .ux-backdrop{opacity:1;pointer-events:auto}
+
+/* điện thoại: menu trượt ra khi bấm ba gạch */
+@media (max-width:767px){
+  main{padding-top:4.5rem!important}
+  aside{padding-top:4.5rem!important}
+  body.ux-menu-open{overflow:hidden}
+}
+
+/* máy tính: chỉ lộ một vạch sáng ở mép trái, rê chuột vào là menu mở */
+@media (min-width:768px){
+  aside{transform:translateX(calc(-100% + 14px))}
+  aside::after{
+    content:"";position:absolute;top:50%;right:3px;width:5px;height:72px;margin-top:-36px;border-radius:5px;
+    background:rgb(52 211 153 / .8);box-shadow:0 0 14px rgb(52 211 153 / .7);
+    animation:ux-handle 2.6s ease-in-out infinite;transition:opacity .25s ease;
+  }
+  .ux-burger,.ux-backdrop{display:none}
+}
+
+/* trạng thái mở */
+@media (hover:hover){
+  aside:hover{transform:none;transition-delay:.06s,0s;box-shadow:24px 0 60px -24px rgb(0 0 0 / .9)}
+  aside:hover::after{opacity:0}
+}
+aside:has(:focus-visible){transform:none;transition-delay:.06s,0s;box-shadow:24px 0 60px -24px rgb(0 0 0 / .9)}
+aside:has(:focus-visible)::after{opacity:0}
+body.ux-menu-open aside{transform:none;transition-delay:0s;box-shadow:24px 0 60px -24px rgb(0 0 0 / .9)}
+
+@media (prefers-reduced-motion:reduce){
+  aside{transition-duration:.01ms!important;transition-delay:0s!important}
+  aside::after{animation:none}
+}

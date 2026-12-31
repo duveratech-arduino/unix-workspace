@@ -7,6 +7,7 @@ import Sidebar from "@/components/Sidebar";
 import Heartbeat from "@/components/Heartbeat";
 import Snow from "@/components/Snow";
 import DatePickerOpen from "@/components/DatePickerOpen";
+import AutoMenu from "@/components/AutoMenu";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -36,6 +37,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <WorkspaceProvider>
       <div className="flex min-h-screen flex-col md:flex-row">
         <Heartbeat />
+        <AutoMenu />
         <Sidebar />
         <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
       </div>
