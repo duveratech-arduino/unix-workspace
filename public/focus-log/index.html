@@ -189,6 +189,15 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
     </section>
   </div>
 
+  <section class="p c12" id="calBox" aria-label="Lịch hôm nay">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Lịch hôm nay</h2>
+      <div class="row"><button class="btn" id="calLoad">Tải lại lịch</button></div></div>
+    <form class="row" id="calForm" autocomplete="off"><input class="in" id="calUrl" type="password" placeholder="Dán địa chỉ bí mật iCal của Google Calendar" style="flex:1;min-width:0" aria-label="Địa chỉ iCal"><button class="btn pri">Lưu link</button></form>
+    <div id="calNow" style="margin:12px 0 4px;font-size:18px;font-weight:700" aria-live="polite"></div>
+    <div class="muted" id="calMsg"></div>
+    <div id="calList" style="margin-top:8px"></div>
+  </section>
+
   <section class="p c12" aria-label="Lịch sử">
     <div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">Lịch sử ghi chép</h2>
       <div class="row"><div class="seg" id="flt"><button data-f="all" aria-pressed="true">Tất cả</button><button data-f="positive" aria-pressed="false">Tích cực</button><button data-f="distracted" aria-pressed="false">Phân tâm</button></div>
@@ -525,6 +534,50 @@ async function aiShot(){
   }catch{aiSay('Không gọi được AI, sẽ thử lại.')}
   finally{aiBusy=false}}
 $('#aiBtn').onclick=()=>aiOn?aiOff('Đã tắt giám sát AI.'):aiStart();
+</script>
+<script>
+/* Lịch Google: chạy đúng theo giờ đã đặt, báo chuông khi chuyển phiên */
+(()=>{
+let blocks=[],day='',cur=null,first=true;
+const get=k=>{try{return localStorage.getItem(k)||''}catch{return''}};
+const hm=t=>new Date(t).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+const isBreak=b=>/(^|[^\p{L}])(nghỉ|giải lao|break|ăn|ngủ)([^\p{L}]|$)/iu.test(b.title);
+const left=ms=>{const s=Math.ceil(ms/1000),h=Math.floor(s/3600);return (h?h+':':'')+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const msg=t=>$('#calMsg').textContent=t;
+async function load(){
+  const url=get('hfl.ical');day=today();
+  if(!url){msg('Dán link một lần, web sẽ nhớ trên trình duyệt này. Lấy link ở Google Calendar: Cài đặt, chọn lịch, Tích hợp lịch.');return}
+  msg('Đang tải lịch…');
+  const d=new Date();d.setHours(0,0,0,0);const from=d.getTime();d.setDate(d.getDate()+1);
+  try{
+    const r=await fetch('/api/focus/calendar',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await aiToken())},body:JSON.stringify({url,from,to:d.getTime()})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){msg(j.error||'Không tải được lịch ('+r.status+').');return}
+    blocks=j.blocks;cur=null;first=true;msg(blocks.length?'Cập nhật lúc '+hm(Date.now()):'Hôm nay lịch chưa có sự kiện theo giờ.');draw()
+  }catch{msg('Không tải được lịch. Kiểm tra mạng rồi bấm Tải lại lịch.')}
+}
+function draw(){
+  const now=Date.now(),b=blocks.find(x=>x.start<=now&&now<x.end)||null,next=blocks.find(x=>x.start>now);
+  const id=b?b.start+b.title:'';
+  if(id!==cur){
+    cur=id;
+    if(!first){ping();
+      try{if('Notification' in window&&Notification.permission==='granted')new Notification(b?(isBreak(b)?'Đến giờ nghỉ':'Bắt đầu: '+b.title):'Hết phiên',{body:b?'Đến '+hm(b.end):next?'Tiếp theo lúc '+hm(next.start)+': '+next.title:''})}catch{}}
+    if(b&&!isBreak(b)){const g=$('#aiGoal');g.value=b.title.slice(0,120);g.dispatchEvent(new Event('input'))}
+    first=false;
+    $('#calList').innerHTML=blocks.map(x=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);opacity:${x.end<=now?.45:1};font-weight:${x===b?700:400}"><span>${isBreak(x)?'☕':'📘'} ${esc(x.title)}</span><span class="muted">${hm(x.start)} – ${hm(x.end)}</span></div>`).join('');
+  }
+  $('#calNow').textContent=b?`${isBreak(b)?'Đang nghỉ':'Đang làm'}: ${b.title} · còn ${left(b.end-now)}`:next?`Tiếp theo: ${next.title} · sau ${left(next.start-now)}`:blocks.length?'Đã hết lịch hôm nay.':'';
+}
+$('#calForm').onsubmit=e=>{e.preventDefault();const v=$('#calUrl').value.trim();try{v?localStorage.setItem('hfl.ical',v):localStorage.removeItem('hfl.ical')}catch{}
+  if(!v){blocks=[];$('#calList').innerHTML='';draw()}
+  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch{}load()};
+$('#calLoad').onclick=load;
+$('#calUrl').value=get('hfl.ical');
+setInterval(()=>{if(day!==today())load();else if(blocks.length)draw()},1000);
+setInterval(load,600000);
+load();
+})();
 </script>
 </body>
 </html>
