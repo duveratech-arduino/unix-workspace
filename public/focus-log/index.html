@@ -193,6 +193,10 @@ details.cfg{margin-top:12px;text-align:left;font-size:13px;color:var(--mute)}det
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Lịch hôm nay</h2>
       <div class="row"><button class="btn" id="calLoad">Tải lại lịch</button></div></div>
     <form class="row" id="calForm" autocomplete="off"><input class="in" id="calUrl" type="password" placeholder="Dán địa chỉ bí mật iCal của Google Calendar" style="flex:1;min-width:0" aria-label="Địa chỉ iCal"><button class="btn pri">Lưu link</button></form>
+    <div class="row" style="margin-top:8px;align-items:center">
+      <label>Làm <input class="in" type="number" id="calWork" min="10" max="180" style="width:80px"> phút,</label>
+      <label>nghỉ <input class="in" type="number" id="calRest" min="0" max="60" style="width:80px"> phút</label>
+      <span class="muted">Áp dụng khi bấm AI chia. Nghỉ 0 là không chen giờ nghỉ.</span></div>
     <div id="calNow" style="margin:12px 0 4px;font-size:18px;font-weight:700" aria-live="polite"></div>
     <div class="muted" id="calMsg"></div>
     <div id="calList" style="margin-top:8px"></div>
@@ -564,7 +568,7 @@ $('#calList').addEventListener('input',e=>{const t=e.target,x=blocks[t.dataset.i
 $('#calList').addEventListener('toggle',e=>{const x=blocks[e.target.dataset.i];if(x)open[key(x)]=e.target.open},true);
 $('#calList').addEventListener('click',async e=>{const btn=e.target.closest('[data-ai]');if(!btn)return;
   const x=blocks[btn.dataset.ai],p=plan(x);btn.disabled=true;btn.textContent='AI đang chia…';open[key(x)]=true;
-  try{const r=await fetch('/api/focus/plan',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await aiToken())},body:JSON.stringify({title:x.title,note:p.note,minutes:Math.round((x.end-x.start)/6e4)})});
+  try{const r=await fetch('/api/focus/plan',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await aiToken())},body:JSON.stringify({title:x.title,note:p.note,every:$('#calWork').value||50,pause:$('#calRest').value||0,minutes:Math.round((x.end-x.start)/6e4)})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok)toast(j.error||'Không gọi được AI ('+r.status+').');else{p.steps=j.steps;keep()}
   }catch{toast('Không gọi được AI. Kiểm tra mạng rồi thử lại.')}
@@ -605,6 +609,7 @@ $('#calForm').onsubmit=e=>{e.preventDefault();const v=$('#calUrl').value.trim();
   if(!v){blocks=[];$('#calList').innerHTML='';draw()}
   try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch{}load()};
 $('#calLoad').onclick=load;
+[['#calWork','hfl.work','50'],['#calRest','hfl.rest','10']].forEach(([s,k,d])=>{$(s).value=get(k)||d;$(s).oninput=e=>{try{localStorage.setItem(k,e.target.value)}catch{}}});
 $('#calUrl').value=get('hfl.ical');
 setInterval(()=>{if(day!==today())load();else if(blocks.length)draw()},1000);
 setInterval(load,600000);

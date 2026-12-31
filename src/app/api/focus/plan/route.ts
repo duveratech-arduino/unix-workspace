@@ -8,6 +8,27 @@ export const maxDuration = 30;
 
 const lastCall = new Map<string, number>();
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+type Step = { minutes: number; task: string; how: string };
+
+// Cứ work phút làm thì rest phút nghỉ (người dùng tự chọn, rest = 0 là không nghỉ). Tính bằng code để AI không bỏ sót giờ nghỉ.
+const breakCount = (total: number, work: number, rest: number) => (rest ? Math.floor(total / (work + rest)) : 0);
+function addBreaks(steps: Step[], total: number, every: number, pause: number): Step[] {
+  const out: Step[] = [];
+  let worked = 0, breaks = breakCount(total, every, pause);
+  const rest = () => { out.push({ minutes: pause, task: "☕ Nghỉ giải lao", how: "Đứng dậy, uống nước, rời màn hình" }); worked = 0; breaks--; };
+  for (const s of steps) {
+    let left = s.minutes, part = 0;
+    while (left > 0) {
+      if (breaks > 0 && worked >= every) rest();
+      const m = breaks > 0 ? Math.min(left, every - worked) : left;
+      out.push({ ...s, minutes: m, task: part++ ? `${s.task} (tiếp)` : s.task });
+      left -= m; worked += m;
+    }
+  }
+  while (breaks > 0) rest();
+  return out;
+}
+
 const SYSTEM = `Bạn lập kế hoạch cho một phiên học hoặc nghiên cứu của sinh viên.
 Chỉ trả về JSON đúng dạng: {"steps":[{"minutes":15,"task":"...","how":"..."}]}
 - Tổng "minutes" bằng đúng thời lượng phiên, mỗi bước ít nhất 5 phút, tối đa 8 bước, xếp theo thứ tự làm.
@@ -39,22 +60,25 @@ export async function POST(req: Request) {
   const total = Math.round(Number(body?.minutes));
   if (!title || !(total >= 5 && total <= 720)) return fail("Phiên cần dài từ 5 phút đến 12 giờ", 400);
 
+  const int = (v: unknown, min: number, max: number, def: number) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : def);
+  const every = int(body?.every, 10, 180, 50), pause = int(body?.pause, 0, 60, 10);
+  const work = total - breakCount(total, every, pause) * pause; // thời gian làm việc, chưa tính nghỉ
   try {
     const raw = await callProvider("gemini", SYSTEM,
-      [{ role: "user", content: `Tên phiên: ${title}\nThời lượng: ${total} phút\nNhiệm vụ đã ghi:\n${note || "(chưa ghi)"}` }],
+      [{ role: "user", content: `Tên phiên: ${title}\nThời lượng: ${work} phút\nNhiệm vụ đã ghi:\n${note || "(chưa ghi)"}` }],
       { json: true, maxTokens: 3000 });
     const parsed = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? raw);
     let used = 0;
-    const steps: { minutes: number; task: string; how: string }[] = [];
+    const steps: Step[] = [];
     for (const s of Array.isArray(parsed.steps) ? parsed.steps.slice(0, 8) : []) {
-      const minutes = Math.min(Math.max(1, Math.round(Number(s.minutes) || 0)), total - used);
+      const minutes = Math.min(Math.max(1, Math.round(Number(s.minutes) || 0)), work - used);
       if (minutes <= 0) break;
       used += minutes;
       steps.push({ minutes, task: String(s.task ?? "").slice(0, 140), how: String(s.how ?? "").slice(0, 300) });
     }
     if (!steps.length) return fail("AI chưa chia được, thử lại.", 502);
-    steps[steps.length - 1].minutes += total - used; // cho khớp đúng thời lượng phiên
-    return NextResponse.json({ steps });
+    steps[steps.length - 1].minutes += work - used; // cho khớp đúng thời gian làm việc
+    return NextResponse.json({ steps: addBreaks(steps, total, every, pause) });
   } catch {
     return fail("Lỗi khi gọi AI, thử lại sau.", 502);
   }
